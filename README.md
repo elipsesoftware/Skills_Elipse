@@ -7,6 +7,13 @@ alarmes, histórico, telas, relatórios) e dirigir o E3 Studio.
 As skills são texto (Markdown) e não precisam de acesso à rede da Elipse. O conteúdo está em
 **português**, e os nomes de menus e janelas seguem a interface em português do produto.
 
+## Ferramenta de IA
+
+**Estas skills foram criadas para o Claude Code, onde são mais utilizadas.** Como são arquivos de texto, podem ser
+aproveitadas em outras ferramentas de IA, mas o comportamento pode ser diferente: a forma de carregar as skills, a
+escolha de qual usar e o código gerado dependem da ferramenta e do modelo. Se usar outra IA, avalie os resultados
+antes de adotá-la.
+
 ## Conteúdo do repositório
 
 | Pasta / arquivo | Para quê |
