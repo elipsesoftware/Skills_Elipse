@@ -50,16 +50,13 @@ Envie cada pasta pela Skills API (`/v1/skills`) e referencie as skills na requis
    `elipse-studio` antes. Ela explica as três camadas (script, mensagem Win32, input físico), quando
    usar cada uma e os erros que fazem um robô de interface reportar sucesso sem ter feito nada.
 
-## Versões do produto
+## Versão do produto
 
-**Esta edição acompanha o E3 / Power / Water 7.0.706** (dezembro de 2026). Use esse build, ou um posterior,
-para que tudo o que as skills descrevem esteja disponível.
-Quando um comportamento depende de versão, a skill indica o build da 7.0 em que ele mudou (ex.: "a partir do
-7.0.627", "até o 7.0.705"). Confira a versão instalada antes de depender de um recurso. Atenção:
+**Esta edição acompanha a versão 7.0** do Elipse E3, do Elipse Power e do Elipse Water.
 
-- **As skills exigem a 7.0.** Recursos de automação como `/runscript`, `CreateDomain` e `OpenDomain` só
-  existem na 7.0 (a partir do 7.0.545 / 7.0.548). Na 6.9 e anteriores, use o VBScript no `CustomConfig` ou
-  o CSV, e vários comportamentos descritos aqui não se aplicam.
+- **As skills exigem a versão 7.0.** Recursos de automação como `/runscript`, `CreateDomain` e `OpenDomain` só
+  existem a partir dela. Na 6.9 e anteriores, use o VBScript no `CustomConfig` ou o CSV, e vários comportamentos
+  descritos aqui não se aplicam.
 
 ## Skills incluídas
 
