@@ -139,13 +139,48 @@ Com caractere que pede Shift ou AltGr, a combinação muda com o modo. Teclado A
 No Normal o atalho também funciona sem o Alt quando o controle tem o foco, e `~`, `^` e `´` não servem de atalho. Do
 7.0.711 ao 7.0.718, evite muitos objetos com `Accelerator` no Normal na mesma Tela.
 
-### Cuidados de uso (medidos do 7.0.715 ao 7.0.720)
+### `Locked = True`: o que cada controle ainda faz (>= 7.0.720)
 
-- **TextBox:** `Cut` e `Paste` por script alteram o texto mesmo com `Locked = True`: teste o `Locked` antes.
-- **ComboBox em que o usuário digita, no Normal:** não associe o `Value` a um Tag; grave o Tag por script.
-- **ListBox no Strict com `Locked = True`:** a seleção não muda, mas os eventos de mouse e teclado ainda chegam.
-- **Trocar a tecla no `KeyDown`** (`KeyCode.Value = 32`) funciona nos quatro botões desde o 7.0.719; em
-  TextBox, prefira `KeyCode.Value = 0` e faça a ação por script.
+- **ListBox**, nos dois modos: só gera `MouseMove`. Não gera `MouseDown`, `MouseUp`, `DblClick`, `KeyDown`, `KeyPress` nem
+  `KeyUp`. A barra de rolagem e o foco continuam funcionando, e os eventos voltam ao desligar o `Locked`.
+- **TextBox e ComboBox:** geram os eventos de mouse e de teclado. `Cut` e `Paste` por script não fazem nada e `CanPaste` é
+  `False`; `Copy`, `Text`, `Value` e `SelText` por script continuam valendo.
+- **CommandButton, ToggleButton, CheckBox e OptionButton:** geram `MouseMove` e os eventos de teclado.
+- Até o 7.0.719, o ListBox bloqueado gerava todos os eventos, e `Cut`/`Paste` alteravam o texto: num script que precise
+  rodar nesses builds, teste o `Locked` antes.
+
+### Trocar a tecla no `KeyDown` (`KeyCode.Value = <outra>`), >= 7.0.720
+
+- **TextBox, ComboBox e ListBox:** se o controle usa a tecla nova (seta, Delete, F4), só ela vale. Se não usa (A por B), o
+  caractere **original** é digitado: para trocar a letra, use `KeyAscii.Value` no `KeyPress`.
+- **Trocar por Tab** passa o foco para o próximo objeto, ou para o anterior com Shift. Vale também nos botões, no
+  SpinButton e na ScrollBar. No TextBox com `TabKeyBehavior`, o foco fica e a letra é digitada.
+- **Trocar por Enter** passa o foco sem digitar a letra no objeto seguinte.
+- Até o 7.0.719, no TextBox, no ComboBox e no ListBox, a tecla nova agia **e** a original era digitada. Nesses builds, use
+  `KeyCode.Value = 0` e faça a ação por script. Nos quatro botões a troca funciona desde o 7.0.719.
+
+### Teclas do ComboBox e do ListBox no Strict, >= 7.0.720 (o Normal não mudou)
+
+| Controle | Tecla | O que faz |
+|---|---|---|
+| ComboBox `Style = 2` | Home, End | primeiro e último item, com `Change` e `Click` |
+| ComboBox `Style = 2` | Backspace | primeiro item, só com `Change`; nada com `MatchEntry = 2` |
+| ComboBox `Style = 2` | Enter, lista fechada | o foco **fica** |
+| ComboBox `Style = 0` | Enter | passa o foco; com Shift ou Ctrl, o foco fica e sai o `KeyPress` |
+| ListBox sem item selecionado | seta para baixo, PageDown | contam a partir do primeiro item |
+| ListBox `MultiSelect = 1` | Ctrl+Espaço | marca ou desmarca o item |
+| ListBox `MultiSelect = 2` | Espaço | não faz nada |
+
+### ComboBox com o `Value` ligado a um Tag nos dois sentidos
+
+Funciona nos dois modos desde o **7.0.721**. **Até o 7.0.720**, não associe a um Tag o `Value` de um ComboBox em que o
+usuário digita: grave o Tag por script (no Strict, a associação serve se `BoundColumn` for igual a `TextColumn`). Em
+qualquer build, como no MSForms:
+
+- Textos repetidos na lista: com a associação, vale o **primeiro** item com aquele texto. Itens com o mesmo `Value` e textos
+  diferentes atrapalham a digitação: dê um `Value` único a cada item.
+- Strict com `BoundColumn` diferente de `TextColumn`: um texto que não está na lista pode ser apagado.
+- Normal com `BoundColumn = 0`: digitar um número escolhe o item dessa posição.
 
 ---
 
@@ -697,7 +732,7 @@ End Sub
 ## Notes & gotchas
 
 - **🔴 DOIS `CommandButton` com o mesmo nome curto:** `Panel.CommandButton` (nativo Elipse, enums `e3c…`, menu `Inserir → Controles`) e `MSForms.CommandButton` (ActiveX, enums `fm…`, menu `Inserir → MSForms`). Não são a mesma classe. Identifique pelo título do painel de Propriedades ou pelo prefixo dos enums. Por script, sem `-LEGACYACTIVEX`, os dois nomes criam o nativo. Ver a seção `CommandButton` acima.
-- **🖼️ MSForms desenha a imagem do botão de forma "estranha" (transparência pelo canto inferior esquerdo):** se a `Picture` for **GIF sem transparência, JPG ou BMP**, o MSForms usa a **cor do pixel do canto inferior esquerdo como transparente** — renderizando diferente de qualquer outro visualizador. **WMF/EMF, GIF com transparência, e ícones/cursores** desenham normal (transparência embutida no formato). É comportamento do MSForms, e os botões e o `Label` nativos fazem igual. O `Image`, nativo ou do MSForms, mostra a figura como ela é.
+- **🖼️ MSForms desenha a imagem do botão de forma "estranha" (transparência pelo canto inferior esquerdo):** se a `Picture` for **GIF sem transparência, JPG ou BMP**, o MSForms usa a **cor do pixel do canto inferior esquerdo como transparente** — renderizando diferente de qualquer outro visualizador. **WMF/EMF, GIF com transparência, e ícones/cursores** desenham normal (transparência embutida no formato). É comportamento do MSForms, e os botões e o `Label` nativos fazem igual. **BMP de 32 bits:** só fica transparente o ponto que tem a cor do canto **e** alfa 0; com qualquer outro alfa a figura aparece inteira (no MSForms e, desde o 7.0.720, nos nativos). Até o 7.0.719, nos nativos, salve a figura em 24 bits, com o canto numa cor que não apareça no resto. O `Image`, nativo ou do MSForms, mostra a figura como ela é.
 - **`TextAlign` starts at 1**, not 0! (1 Left default / 2 Center / 3 Right)
 - **`SpecialEffect` has gaps** (jumps from `3 Etched` to `6 Bump` — values 4 and 5 don't exist).
 - **`Combo.Style` skips value 1** — only `0` (DropDownCombo) and `2` (DropDownList) are valid.

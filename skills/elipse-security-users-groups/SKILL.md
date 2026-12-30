@@ -610,6 +610,12 @@ Até então `Login`/`LoginUser`/`Logout` eram do **Viewer** (runtime, `IViewer`)
 > **`ChangeUserPassword` com `OpStatus` 1 ou erro `80030109` de vez em quando, até o 7.0.705:** a troca coincidiu com a
 > gravação dos usuários no Domínio; repita a operação. Desde o **7.0.706** o E3 Server repete a leitura sozinho.
 
+> **Viewer ou Studio 7.0 com o E3 Server numa versão anterior:** para a troca obrigatória de senha e o
+> `ChangeUserPassword`, use o cliente **7.0.711 ou mais novo**. Não precisa atualizar o servidor.
+
+> **Script que cria, renomeia ou altera usuários em laço, com outras sessões entrando e saindo:** use o E3 Server
+> **7.0.708 ou mais novo**.
+
 ```vb
 ' credenciais vindas de campos preenchidos PELO USUÁRIO (nunca hardcoded):
 Dim ok, op, warn

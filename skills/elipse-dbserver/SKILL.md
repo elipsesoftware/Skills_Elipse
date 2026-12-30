@@ -175,7 +175,8 @@ existe: use os métodos por script no runtime (acima).
   Domínio. Pasta inacessível é avisada.
 - **Botões:** Gerar SQL, Reprocessar, Suspender, Abrir SQL, Apagar (com confirmação; leva o par `.e3i`/`.e3o`;
   desabilitado na fila principal e na de sincronização), Abrir pasta e Atualizar (F5). Fechar a janela ou o Studio
-  durante a drenagem pergunta se suspende. 🔴 Enter nas listas ou no combo **fecha** a janela (Fechar é o botão
+  durante a drenagem pergunta se suspende. Ao fechar o Studio, a pergunta lista só os DBServers que estão reprocessando
+  nele: **Não** mantém o Studio aberto, **Sim** suspende e fecha (a partir do 7.0.717). 🔴 Enter nas listas ou no combo **fecha** a janela (Fechar é o botão
   padrão).
 - **Studio × Domínio × outro Studio:** cada arquivo de falhadas é consumido por **um** engine por vez (posse pelo
   `.lock`). A janela mostra quem drena ("este Studio", "Domínio, <máquina>", "outro Studio, <máquina>") e recusa
@@ -439,8 +440,8 @@ db.AccessSetDBPassword "senha-do-access"
 
 | Property | Default | Meaning |
 |----------|---------|---------|
-| `nRetries` | 5 | Quantas vezes tenta reconectar após falha |
-| `ReconnectDelay` | 2000 ms | Tempo entre tentativas |
+| `nRetries` | 5 | Quantas vezes repete uma operação da fila que o banco **recusou** (erro que não é de conexão). Não limita a reconexão |
+| `ReconnectDelay` | 2000 ms | Tempo entre tentativas, contado do fim da tentativa que falhou. A partir do 7.0.708, abaixo de 1000 vale 1000 |
 | `EnableSynchronization` | False | Sincronização hot-standby (replica writes pro par) |
 | `UseTransaction` | False | Se True, agrupa até 200 operações em uma transação (melhor performance) |
 | `TotalFailedWrites` | 0 | Read-only — conta writes falhas. **Reseta** quando DBServer é desabilitado/reabilitado |
@@ -463,6 +464,13 @@ db.AccessSetDBPassword "senha-do-access"
 | `OracleUseADODrivers` | **True** (obj novo) | Liga o **provedor nativo Oracle** (OraOLEDB / "Usar Oracle ADO"); `False` = provedor MS legado **MSDAORA** (depreciado). Default **True** em objeto novo; `False` só em domínio legado. |
 
 > ⚠️ **ms precision em Oracle precisa dos dois True** (`OracleEnableTimestamp` + `OracleUseADODrivers`) — e num DBServer Oracle **NOVO ambos já vêm `True` por padrão**. O caso `False` (sem ms) só ocorre em **domínio legado migrado** (sem as props persistidas → caem no fallback `False`).
+
+> **DBServer Oracle novo num Domínio antigo (criado antes da 6.6):** nasce com o provedor da Microsoft e o Studio mostra
+> *Provedor Oracle Descontinuado*. Se a opção *Usar tipos BINARY por padrão no Oracle* do Domínio foi ligada no E3 Admin,
+> ele já nasce com o **provedor nativo**, sem aviso e com um `I00294` no log (a partir do 7.0.716; antes apareciam dois
+> avisos, com o mesmo resultado); o `OracleEnableTimestamp` fica `False`: ligue-o se precisar dos milissegundos. DBServer
+> antigo salvo com TIMESTAMP ou BINARY sem o provedor nativo é corrigido ao carregar, com o aviso *Configuração Inválida
+> Detectada*.
 
 ---
 
@@ -535,15 +543,32 @@ Provider=MySQLProv;Data Source=localhost;User Id=root;Password=senha;Initial Cat
 
 ## Resiliência: como funciona o retry
 
-Quando uma operação falha por problema de conexão:
+O que acontece com uma operação da **fila** (Hist, alarmes) depende do erro:
 
-```
-1. Op falha → DBServer detecta
-2. Aguarda ReconnectDelay (default 2000ms)
-3. Tenta reconectar — repete até nRetries vezes (default 5)
-4. Se reconecta antes do nRetries: op é reexecutada (pode ter delay total = 5×2000ms = 10s)
-5. Se nRetries esgota: op é abortada, próximas operações também falham até reconectar
-```
+| Erro | O que o DBServer faz |
+|---|---|
+| Conexão perdida | A operação **fica na fila** e é gravada quando o banco volta. Não consome o `nRetries` |
+| Erro temporário do banco (ex.: falta de espaço em disco) | Fica na fila e é tentada de novo mais tarde. Não consome o `nRetries` |
+| Qualquer outro (ex.: o banco recusou o SQL) | Repete na hora, até `nRetries` vezes. Esgotou: descarta ou preserva em arquivo, conforme o `FailedOperationsAction` |
+
+### Banco fora do ar: as operações falham na hora (a partir do 7.0.708)
+
+A reconexão roda numa thread própria, uma por DBServer. Enquanto a conexão está perdida:
+
+- **Consultas, execuções imediatas e gravações síncronas falham na hora** com `0x80041113`
+  (`E3_E_DB_NOT_AVAILABLE`), sem esperar o `TimeoutConnection`. A **primeira** operação depois da queda ainda pode demorar
+  e trazer o erro do próprio driver (ex.: `80004005` no Oracle).
+- **`E3Query.Execute` devolve `False`**, sem levantar erro: teste o retorno.
+- **A fila (Hist, alarmes) espera em disco** e é gravada quando o banco volta, também depois de parar e iniciar o Domínio.
+- **A volta é automática**, a cada `ReconnectDelay`, sem precisar de uma consulta para acordar a conexão. Mudar o
+  `ReconnectDelay` durante a queda já vale para a próxima tentativa.
+- **No Studio** não há tentativa em segundo plano: cada operação tenta na hora, e o `ReconnectDelay` é ignorado.
+- **SQL Server (`MSOLEDBSQL`):** a string de conexão ganha `Connect Retry Count=0`. Um valor já definido é mantido.
+- **Servidor que aceita a conexão e não responde:** a chamada que estava em andamento ainda pode ficar presa até o watchdog
+  do motor. As seguintes falham na hora.
+
+Até o 7.0.707, cada consulta espera o `TimeoutConnection` e as esperas se somam: use um tempo curto e não dispare
+consultas em sequência com o banco fora. Medido no Power x64 7.0.720 com PostgreSQL, MySQL, SQL Server, Oracle e Access.
 
 **Não há evento `OnError`** ou `OnConnect` no DBServer — falhas só aparecem em:
 - Log do Elipse (Event Viewer / Trace)
@@ -653,7 +678,7 @@ End Sub
 - **`TotalFailedWrites` reseta** quando você desabilita/reabilita o DBServer ou reinicia E3DBEngine — não é persistente.
 - **`UseTransaction = True`** agrupa até 200 ops em uma transação. Trade-off: melhor performance, pior visibilidade em caso de falha (rollback de batch inteiro).
 - **`SetDBParameters` é a API preferida** — `CustomConnectionString` só pra casos específicos.
-- **`nRetries × ReconnectDelay`** define o "patience window" — default `5 × 2000ms = 10s` antes de desistir.
+- **`nRetries` não é o número de reconexões:** com a conexão perdida, a fila espera o banco voltar, seja qual for o valor.
 - **Hot-standby + `EnableSynchronization`** — em par ativo/standby, writes são replicadas pro par. Sem isso, o standby não tem o histórico do ativo.
 - **Versão do servidor de banco no log:** a partir do **7.0.690** o bloco `ADO CONFIGURATION` das conexões **OLE DB** traz `DBMS Version` com a versão que o provider e o servidor informam (SQL Server 2017/2019/2022 com MSOLEDBSQL e SQLOLEDB, motores x64 e x86; Oracle com OraOLEDB; Access ACE/Jet `04.00.0000`). 🕰️ Até o 7.0.689 as conexões OLE DB não tinham essa linha. Nas conexões **ODBC** (PostgreSQL, MySQL) ela já existia e agora aparece logo depois de `DBMS Name`, uma vez só. Para ler o log: `eeLogExport -s <arquivo.etl> -d <pasta> -qn`.
 
@@ -667,8 +692,9 @@ End Sub
 | Access x64: dúvida se o ACE 14 do E3 está instalado (máquina com Office) | 🔴 **ACE 14 e ACE 16 registram o MESMO CLSID `{3BE786A0-0366-4F5C-9434-25CF162E475E}` e o MESMO ProgID `Microsoft.ACE.OLEDB.12.0`** (não existe `ACE.OLEDB.14.0`), e o Office Click-to-Run reaponta o `InprocServer32` para si → **a presença do CLSID NÃO prova o ACE 14** | Conferir a chave versionada `HKLM\SOFTWARE\Microsoft\Office\14.0\Access Connectivity Engine\InstallRoot` (+ `ACEOLEDB.DLL` lá). Desde o 7.0.611 o E3DBEngine x64 carrega o ACE 14 por caminho absoluto (log: `ACE14: using the provider from <InstallRoot>\ACEOLEDB.DLL`) e o instalador o instala mesmo com o Office presente (antes era pulado) |
 | `"Login failed for user 'sa'"` | Senha errada ou SQL Auth desabilitada no SQL Server | Conferir credentials + habilitar SQL Auth no servidor |
 | `"Cannot open database"` | DB não existe / sem permissão | Conferir DBName + permissões do user |
+| Consulta falha **na hora** com `80041113` (a partir do 7.0.708) | A conexão está perdida e a thread de reconexão ainda não conseguiu voltar | Não é a consulta: ver o banco e a rede. Volta sozinha; ver "Banco fora do ar" |
 | Conexão lenta, timeouts frequentes | `TimeOutConnection` muito baixo, rede ruim | Aumentar `TimeOutConnection` pra 60-90s |
-| Hist parou de gravar de repente | `nRetries` esgotou após queda de rede | Aumentar `nRetries` ou `ReconnectDelay`; conferir log |
+| Hist parou de gravar de repente | Banco fora do ar (a fila espera em disco) ou operação recusada pelo banco até esgotar o `nRetries` | Ver o log: queda volta sozinha; operação recusada pede corrigir a causa (permissão, tabela, SQL) |
 | Oracle timestamps sem precisão de ms | `OracleEnableTimestamp` ou `OracleUseADODrivers` em False | Setar ambos True |
 | Mudança de prop (ex. `OracleUseADODrivers`) "não pega" em runtime | Prop alterada com o objeto ATIVO — a escrita falhou com `0x8004F014` (`E3_E_OBJECT_ACTIVE`) e o `On Error Resume Next` engoliu | `Deactivate()` → alterar → `Activate()` → `FlushDBReconfig`; confira `Err.Number` |
 | Consulta **assíncrona** cancelada (`E3_E_DB_OPERATION_CANCELED`, `Error = True` em ~1 s) logo depois de mudar uma prop do DBServer (ex. `TimeoutCommand`) | A reconfiguração pendente foi aplicada pelo timer (~1 s) com a consulta em voo e recriou o runtime do motor (medido 7.0.649) | `FlushDBReconfig` **antes** de disparar a assíncrona |

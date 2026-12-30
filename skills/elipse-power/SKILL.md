@@ -145,7 +145,10 @@ Métodos do `PowerConfig` (**todos disponíveis**). 🔴 **NÃO é mais "Power t
   - Só age sobre view que **já existe**. Com o modelo sem views, não há o que sincronizar.
   - As Visualizações Esquemáticas **são enumeráveis por script**: são filhas de `cfg.CAD.System` com
     `TypeName = "IEDBSCHEMATICVIEW"`, e cada elemento virtual (`IEDBVIRTUAL*`) tem `X`/`Y`. A ponta de um conector
-    sai de `cad.Item(jumper.Terminal1).Parent`.
+    (`cad.Item(jumper.Terminal1).Parent`) só se lê com licença específica; sem ela, o erro `0x8004F002` é esperado. Ver
+    "Ler as conexões do modelo".
+  - **Várias chamadas seguidas no mesmo Studio:** a partir do **7.0.718**, pode encadear sincronismos sem pausa (medido com
+    20, x64 e x86). Até o 7.0.717, salve o modelo antes de encadear *Organizar Diagrama*, *Gerar* e *Sincronizar*.
   - `cad.DeleteItem(<id da view>)` apaga a view, e **só `cfg.Save` grava o `.edb`**. Matar o processo descarta a
     mudança, e *Salvar Tudo* (WM_COMMAND 9807) não gravou o modelo.
 
@@ -589,6 +592,21 @@ a partir do 7.0.569.
 > `0x80070005` (no VBScript pode aparecer como `0x46`) **dentro** do Studio = os módulos da instalação são de builds
 > diferentes; reinstale o produto.
 
+> 🔒 **Ler as conexões do modelo por script só é suportado com licença específica.** Sem ela, `Terminal1` e `Terminal2` dos conectores e `Connections` dos terminais devolvem **`0x8004F002`**, com a mensagem *"A leitura das conexões do modelo elétrico exige uma licença específica, que não está disponível."*
+> - **O erro ali é esperado**, não é defeito do script nem do modelo. Trate-o como "não disponível" e siga; com
+>   `On Error Resume Next`, teste o `Err.Number`, porque a variável fica com o valor anterior.
+> - Adicionar, conectar, editar e remover elementos, sincronizar, importar para Telas e executar **não** precisam dela.
+> - **Guarde o que você mesmo conectou:** ao montar o modelo por script, mantenha num `Dictionary` os IDs passados ao
+>   `Connect` em vez de reler as pontas depois.
+
+> 🔐 **O `.edb` é gravado criptografado (a partir do 7.0.504).** Editor comum de SQLite não lê nem altera o arquivo.
+> - Modelo novo já nasce criptografado. O antigo abre normalmente e é criptografado **ao salvar**, com o mesmo nome e sem
+>   aviso.
+> - 🔴 **Depois de salvo, o modelo não abre em versão do produto anterior à criptografia:** guarde uma cópia antes de
+>   salvar no 7.0.
+> - A conversão usa um arquivo temporário na **pasta corrente do Studio**, que precisa aceitar gravação. Se o log mostrar
+>   `E01500` (o `Save` devolve `True` mesmo assim), libere a gravação na pasta, reabra o Studio e salve o modelo de novo.
+
 Mesma base do WaterCAD + extras elétricos:
 
 | Método | Assinatura |
@@ -694,7 +712,7 @@ Mesma base do WaterCAD + extras elétricos:
 >
 > ⚠️ **Bays via `AddItem` — DIVERGÊNCIA CONFIRMADA (7.0.541 → 7.0.548; probe + validação visual na GUI 2026-06-25):** na 541 os Bays eram só por `AddToBay`; **na 7.0.548 os 4 (`Bay`/`FeederBay`/`WindPowerBay`/`PhotovoltaicPowerBay`) SÃO criáveis via `AddItem`** → `Substation.AddItem("Bay")`=`IEDBBAY`, etc. **Confirmado VÁLIDO abrindo o Modelador Elétrico:** o Bay — mesmo **VAZIO** (sem equipamento) — renderiza como `Power.EDBBAY` (selecionável, com `ID`/`Name`/`DisplayX`/`DisplayY`), **sem erro**. Persiste no `.edb` (sobrevive a `Save`+reload). É um comportamento **NOVO** (não constava na lista original de tipos). `AddToBay(idElement, idBay)` continua o caminho **natural para AGRUPAR um equipamento** num bay (cria o bay em torno do elemento); `AddItem("Bay")` adiciona a capacidade de criar o bay **diretamente** (inclusive vazio). **Espelha a divergência do Water** (`WaterStation`/`WaterTreatmentGroup` via `AddItem`).
 >
-> ⚠️ **`LinkNode` ("Nó Externo") — caso especial:** nasce **automaticamente** ao `Connect`ar dois contêineres (pegue-o via `cad.Item(conector.Terminal1).Parent`). **Até o 7.0.541** `objSystem.AddItem("LinkNode")` era aceito e criava o nó (no Water e no Power) — nesses builds, **nunca** crie `LinkNode` por `AddItem`. **A partir do 7.0.542** o `AddItem` recusa com `E_INVALIDARG` (`0x80070057`, *"O Nó Externo não pode ser criado com AddItem; ele é criado automaticamente ao conectar redes."*) sem criar nada. Deixe o `Connect` criá-lo.
+> ⚠️ **`LinkNode` ("Nó Externo") — caso especial:** nasce **automaticamente** ao `Connect`ar dois contêineres (achá-lo por `cad.Item(conector.Terminal1).Parent` exige a licença de leitura das conexões; sem ela, erro `0x8004F002`). **Até o 7.0.541** `objSystem.AddItem("LinkNode")` era aceito e criava o nó (no Water e no Power) — nesses builds, **nunca** crie `LinkNode` por `AddItem`. **A partir do 7.0.542** o `AddItem` recusa com `E_INVALIDARG` (`0x80070057`, *"O Nó Externo não pode ser criado com AddItem; ele é criado automaticamente ao conectar redes."*) sem criar nada. Deixe o `Connect` criá-lo.
 >
 > ⚠️ **Histórico — até o 7.0.541 o `AddItem` aceitava conectores (`Jumper`/`Branch`/`DcJumper`/`DcBranch`) e `LinkNode` (no Power e no Water); nesses builds, crie-os só pelo `Connect`.** Sinal de que um conector entrou por `AddItem`: `0x800A0005`/`0x80004003` e, daí em diante, `0x800A0005` também em AddItems válidos. **A partir do 7.0.542** conectores e `LinkNode` são recusados limpo com `E_INVALIDARG` (`0x80070057`; conector: *"Conectores não podem ser criados com AddItem. Use o método Connect para conectar dois elementos."*), sem criar objeto — confirmado no 7.0.548 e no 7.0.556. Em build ≤ 7.0.541, **nunca** crie esses tipos por `AddItem`.
 
@@ -728,10 +746,10 @@ Fontes (de dado): `PowerAnalogSource`, `PowerDiscreteSource`.
 > A arquitetura é **idêntica à do Water** (ver [`elipse-water`](../elipse-water/SKILL.md), workflow validado empiricamente). Adaptações do Power:
 - **`ModelFile` é pré-requisito do `CAD`** — mas aponta para um arquivo **EDB** (ex.: `cfg.ModelFile = "AppPower.edb"`). Sem ele, `cfg.CAD` falha ("modelo não informado"). `CAD` só em Studio (design-time).
 - Raiz do modelo: `cad.System.ID` — ✅ **confirmado empiricamente** (script de teste Power usa `objSystem.ID` direto, e `filho.Parent.ID == System.ID`). O `System` é coleção: `Count`, `Item`, `AddItem(Type)` (form de 1 arg) e iterável (`For Each child In objSystem`). 🔴 **Itens do modelo que NÃO enumeram (por projeto):** quase todo item do modelo expõe a coleção de filhos (até barramento e item genérico, sem filhos, dão `Count = 0`), mas a **Estação Meteorológica** (`WeatherStation`) não: `For Each`, `.Count` e `.Item` dão erro **438 (`0x1B6`)**, e ela não tem `Rotation` (medido no Power 7.0.664). **O mesmo vale para o `HvacUnit` e o `FireSuppressionUnit` do BESS.** Sob `On Error Resume Next` esse `For Each` **entra no laço com `Empty`**; num percurso recursivo do modelo, trate esses itens como folha (`If Err.Number <> 0 Then Exit For`), senão a recursão não termina e estoura a pilha do VBScript — ver `elipse-debug-scripts` §3. Props do System confirmadas: `DisplayX`, `GridSize`, `StrokeColor`, `BackColorTop`, `FlowTolerance`, `FlowInitMethod`, `FontSize`, `CanvasTop/Bottom/Left/Right`.
-- `Connect(Id1, Id2, Side1, Side2, Type)` — **`Type` default = `"Jumper"`** (confirmado na typelib; no Water é `"WaterPipe"`). Outros tipos: `Branch`, `LineSegment`, `DcJumper`, `DcBranch` (todos via `Connect`, **não** `AddItem`). Retorna o conector (`.ID`/`.Name`/`.Terminal1`/`.Terminal2`/`.Parent`/`.DisplayX`/`.DisplayY`). **`Side1`/`Side2` (`double`, default `1.0`) — semântica DEPENDE do alvo (✅ empírico):**
+- `Connect(Id1, Id2, Side1, Side2, Type)` — **`Type` default = `"Jumper"`** (confirmado na typelib; no Water é `"WaterPipe"`). Outros tipos: `Branch`, `LineSegment`, `DcJumper`, `DcBranch` (todos via `Connect`, **não** `AddItem`). Retorna o conector (`.ID`/`.Name`/`.Terminal1`/`.Terminal2`/`.Parent`/`.DisplayX`/`.DisplayY`; ler `.Terminal1`/`.Terminal2` exige a licença de leitura das conexões). **`Side1`/`Side2` (`double`, default `1.0`) — semântica DEPENDE do alvo (✅ empírico):**
     - **Equipamento de N terminais** (Breaker/Switch/Trafo…) → Side = **nº do terminal** (1/2/3…).
     - **Busbar** → Side = **fração 0..1 = posição ao longo da barra** (ex.: `Connect Busbar.ID, Breaker.ID, 0.2, 2, "Jumper"` = 20% da barra ↔ terminal 2 do disjuntor; valores vistos: 0.2/0.5/0.7/0.8).
-    - **Posicionar o LinkNode auto-criado** de um terminal: `Set ln = cad.Item(conector.Terminal1).Parent` → `ln.X/.Y/.Size = …`.
+    - **Posicionar o LinkNode auto-criado** de um terminal: `Set ln = cad.Item(conector.Terminal1).Parent` → `ln.X/.Y/.Size = …`. 🔒 Só com a licença de leitura das conexões; sem ela, o erro `0x8004F002` é esperado.
 - `AddToBay(idElem, idBay)` agrupa equipamentos num **vão (Bay)** de subestação — ✅ confirmado: **1 arg** `AddToBay(idElem)` cria um vão NOVO e o retorna; **2 args** `AddToBay(idElem, idBay)` adiciona ao vão existente. `AddToTransLine(idElem, idTransLine)` p/ linhas de transmissão.
 
 ```vb
@@ -988,6 +1006,14 @@ Base `IPowerStudy` expõe **só `ScanTime` e `Enabled`** (corrigido via typelib 
 >
 > Medido no Power x64 7.0.700.
 
+- **`SelfHealing.CurrentEventID`** (a partir do 7.0.708): somente leitura, em execução. Devolve o GUID do evento em
+  andamento como texto, com chaves (`{XXXXXXXX-...}`), o mesmo gravado na tabela de Eventos; **sem evento, devolve `""`** (não
+  0). Serve para o script de comando saber a que evento o comando pertence.
+  - Vale do disparo até o fim do evento, inclusive na estabilização e na análise, com ou sem solução. Eventos simultâneos
+    ficam em fila, um por vez. É limpo se o estudo parar ou o motor cair, e funciona sem gravação em banco.
+  - 🔴 No fim do evento, a medida `*SelfHealing` do comando volta a **3** (neutro) **depois** da troca do id: o script deve
+    tratar só 0 (abrir) e 1 (fechar), senão associa o 3 ao evento seguinte.
+  - Medido no Power x64 7.0.721.
 - **`SelfHealing` (`ISelfHealingStudy`)** tem ~20 props de config (confirmado via typelib): `Logging`, `DBServer` (BSTRDBLINK p/ o DBServer), descarte (`EnableDiscard`/`DiscardInterval`/`DiscardTimeUnit`/`VerificationInterval`/`VerificationUnit`/`EnableBackupTable`/`BackupDiscardInterval`/`BackupDiscardTimeUnit`), `TableName` (prefixo das tabelas de Eventos/Triggers), diagnóstico (`DiagnosticsEnable`/`DiagnosticsInterval`), `TriggerTimeTolerance` (s), `StabilizationInterval` (ms — estabilização após mudança topológica), `TriggerAnalysisTimeout`/`FeedbackTimeout`/`MaximumReclosingInterval` (s), `CandidatesStrategy` (enum `PowerCandidatesStrategy`), `ProtectionStartWindow` (s), `OutputTimestampSource` (enum `PowerOutputTimestampSource`), `CheckCableOverloadEnabled`. `DiscardTimeUnit`/`VerificationUnit`/`BackupDiscardTimeUnit` usam `DBTimeUnit` (0=Hora/1=Dia/2=Mês/3=Minuto).
 
 - 🟢 **Desde 7.0.584 o descarte do Self-Healing é de DOIS GRUPOS** — a lista acima, sozinha,

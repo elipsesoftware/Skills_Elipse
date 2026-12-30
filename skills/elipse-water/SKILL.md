@@ -140,6 +140,12 @@ acrescente estudo que a especificação não exige (mesma regra do Power).
 
 > ⚠️ **PRÉ-REQUISITO (validado empiricamente 2026-06-12):** antes de acessar `WaterConfig.CAD`, é OBRIGATÓRIO setar a propriedade **`ModelFile`** (ex.: `cfg.ModelFile = "AppWater.wdb"`) — ela cria/associa o modelo hidráulico (arquivo WDB). Sem isso, `cfg.CAD` retorna `Empty`/`0x80004005` com o aviso *"O arquivo de modelo hidráulico não foi informado"*. O `CAD` só funciona em **Studio (design-time)**; o WDB é criado/carregado sob demanda no 1º acesso. `ModelFile` só pode ser setado com o objeto **inativo** (design-time, antes de F9).
 
+> 🔐 **O `.wdb` é gravado criptografado (a partir do 7.0.504).** Editor comum de SQLite não lê nem altera o arquivo. O
+> modelo antigo abre normalmente e é criptografado **ao salvar**, com o mesmo nome e sem aviso. 🔴 Depois disso ele **não
+> abre em versão anterior à criptografia**: guarde uma cópia antes de salvar no 7.0. A pasta corrente do Studio precisa
+> aceitar gravação; se o log mostrar `E01500` (o `Save` devolve `True` mesmo assim), libere a gravação, reabra o Studio e
+> salve o modelo de novo.
+
 `WaterCADDisp` (acessível por `ConfiguracaoWater.CAD`). Métodos:
 
 | Método | Assinatura | Retorno |

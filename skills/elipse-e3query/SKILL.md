@@ -322,6 +322,11 @@ End Sub
   `db.FlushDBReconfig` antes do `GetAsyncADORecordset`. Sem isso, a reconfiguração pendente é aplicada ~1 s depois
   com a consulta em voo e a **cancela** (`Error = True`, `E3_E_DB_OPERATION_CANCELED` no log). Ver
   `elipse-dbserver` → `FlushDBReconfig`.
+- 🔑 **Banco fora do ar: a consulta falha na hora (a partir do 7.0.708).** Com a conexão perdida, as síncronas voltam
+  com `0x80041113`, `Execute` devolve `False` sem levantar erro e as assíncronas terminam com `Error = True`, sem esperar
+  o `TimeoutConnection`. A primeira depois da queda ainda pode demorar. Quando o banco volta, a consulta seguinte funciona
+  sem mais nada; o que falhou não é refeito sozinho. Até o 7.0.707 cada consulta espera o timeout e as esperas se somam.
+  Ver [`elipse-dbserver`](../elipse-dbserver/SKILL.md), "Banco fora do ar".
 - 🔑 **E3DBEngine encerrado com a assíncrona pendente: o evento chega com `Error = True` (≥7.0.700).**
   Quando o motor termina inesperadamente (watchdog, `taskkill`, queda) com consultas assíncronas pendentes, o DBServer
   sobe outro E3DBEngine e **cada** consulta pendente termina com `OnAsyncQueryFinish(Recordset, Error = True)` em cerca

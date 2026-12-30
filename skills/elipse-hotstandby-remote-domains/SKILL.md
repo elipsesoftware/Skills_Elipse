@@ -62,7 +62,7 @@ Esta skill cobre o lado **operacional/arquitetural** da redundância de servidor
 
 ## Pré-requisitos (checklist canônico)
 
-1. ☐ **Mesma versão** do E3/Power em todos os servidores
+1. ☐ **Mesma versão** do E3/Power em todos os servidores (5.6 ou anterior com 7.0: ver "Criptografia da conexão REC")
 2. ☐ **Cópia local atualizada** dos arquivos do Domínio (`.prj`, `.lib`, etc.) em cada servidor, na **mesma árvore de diretórios** (ex: ambos em `C:\Projeto1`)
 3. ☐ O `.dom` deve existir **no mesmo caminho** em todos os servidores — ele é **sincronizado automaticamente** pelo E3 Server (mudanças num servidor replicam para os outros)
 4. ☐ `E3 Server` iniciado em todos os computadores (Hot-Standby usa conexão **REC**)
@@ -243,11 +243,34 @@ Colchetes obrigatórios quando o alias: começa com não-letra, OU contém carac
 
 > 🔴 **Desmarcar PING + heartbeat simultaneamente** torna a detecção de queda **extremamente lenta**. Mantenha ambos ligados.
 
+## Criptografia da conexão REC: obrigatória por padrão (a partir do 7.0.711)
+
+🔴 **Muda para quem atualiza: com a configuração padrão, o E3 Server 7.0 só aceita clientes da versão 6.0 em diante.** Vale para
+Viewer, Studio, Domínio Remoto, o outro servidor do Hot-Standby e E3DataAccess.
+
+O modo fica no DWORD `EncryptionOption`, em `HKLM\SOFTWARE\Elipse Software\E3\REC`, **na máquina do E3 Server** (também no
+E3Tweak, "Opção de Criptografia"). Só vale depois de **reiniciar o serviço E3Server**.
+
+| `EncryptionOption` | 6.0 em diante | 5.6 | 5.5 ou anterior |
+|---|---|---|---|
+| ausente, `2` ou inválido (**padrão**) | criptografado | **recusado** | **recusado** |
+| `1` | criptografado | criptografado (negociação antiga) | sem criptografia |
+| `0` (não recomendado) | sem criptografia | sem criptografia | sem criptografia |
+
+- Valor gravado como **texto** conta como inválido, e vale o padrão (obrigatório). O tipo correto é DWORD.
+- Quem já tinha um valor válido gravado não é afetado: confira o valor depois de atualizar.
+- **A opção vale para quem recebe a conexão:** o 7.0 conecta num servidor 5.6 com o padrão; o 5.6 só conecta no 7.0 com `1`.
+- **Sintomas:** Viewer com *"Versão incompatível (requer v7.0 (build ...))"*, cliente com `8004F108` e, no log do E3Server,
+  `Connection refused: client E3 v5.6 (build 74) supports encryption version 1, but this server requires at least version 2`.
+- 🔴 **Atualizar um par Hot-Standby a partir da 5.6:** use `1` no 7.0 até os dois servidores estarem na versão nova. Com o
+  padrão, o 5.6 ativo segue ativo, mas **sem reserva**; se reiniciar, fica em espera e não assume enquanto a máquina do 7.0
+  responder ao ping, mesmo sem ninguém rodando o Domínio. Terminada a atualização, **volte ao padrão**.
+
 ## Conexão e desconexão — comportamento
 
 - Protocolo **REC** (o mesmo de Studio/Viewer) — mesma porta TCP/IP e mesmas regras de firewall
 - Estatísticas visíveis na janela **Estatísticas** do E3 Admin
-- **Causas de falha de conexão**: máquina fora da rede; E3 Server parado; Domínio errado/não iniciado; usuário recusado; **falta de licença de Domínios Remotos (em qualquer um dos lados)**; versão antiga (≤2.5); firewall/porta REC divergente; alias inexistente na config
+- **Causas de falha de conexão**: máquina fora da rede; E3 Server parado; Domínio errado/não iniciado; usuário recusado; **falta de licença de Domínios Remotos (em qualquer um dos lados)**; versão antiga (≤2.5, ou 5.6 e anteriores contra um servidor 7.0 a partir do 7.0.711; ver "Criptografia da conexão REC"); firewall/porta REC divergente; alias inexistente na config
 - Quando a conexão cai: **Links** referenciando o Domínio desconectam e **reconectam sozinhos** quando o problema é resolvido; já **`Application.GetObject` falha com erro de script e precisa ser re-executado** — não reconecta sozinho
 - 🟢 **Duas opções de Domínio para links externos (a partir do 7.0.684; validadas no Power x64 7.0.685 com Domínio
   Remoto real em duas máquinas).** Ficam em **E3 Admin › Opções do Domínio › Compatibilidade**
@@ -331,6 +354,7 @@ Controle **por usuário** (não por IP/chave como no Viewer), na aba Permissões
 | Servidor "errado" assume ao iniciar o Domínio | Desempate é **alfabético** pelo nome do servidor, não pelo papel principal/backup |
 | Failover não dispara com porta serial morta | Falha local não é detectável pelo Server — implemente `Application.ReportFailure` + habilite "Ativar backup em caso de falha local" |
 | Standby demora demais para assumir | Perfil de pré-ativação Mínimo em app grande — use Máximo ou habilite Drivers de E/S no perfil custom |
+| Viewer, Studio, Domínio Remoto ou o par 5.6/5.5 não conecta mais depois de atualizar o servidor para o 7.0 | Criptografia REC obrigatória por padrão. Atualize o cliente ou, durante a migração, grave `EncryptionOption` = 1 (ver a seção própria) |
 | Ping ICMP bloqueado por firewall corporativo | Use **E3 Server (REC Echo)** como método de verificação |
 | Tabelas divergem entre os 2 BDs locais | `EnableSynchronization` desabilitado, ou buffer de disco ainda reenviado — verifique conexão entre servidores |
 | Valores zerados após troca de servidor | Tags sem `Retentive = True` |
@@ -339,7 +363,7 @@ Controle **por usuário** (não por IP/chave como no Viewer), na aba Permissões
 | Redundância não funciona em teste | **Modo Demo não suporta** Hot-Standby nem Domínios Remotos |
 | `GetObject("Remoto:...")` falha mesmo após rede voltar | `GetObject` não reconecta sozinho (diferente de Links) — re-execute o comando |
 | Conexão remota cai e detecção demora minutos | PING e heartbeat desmarcados simultaneamente |
-| Erro `8004F108` ao conectar | "Criação assíncrona de links" habilitada contra Domínio em versão < 3.2 (protocolo REC incompatível) |
+| Erro `8004F108` ao conectar | "Criação assíncrona de links" habilitada contra Domínio em versão < 3.2 (protocolo REC incompatível), ou cliente 5.6 ou anterior contra um servidor 7.0 (ver "Criptografia da conexão REC") |
 | Alias local continua resolvendo local após reconfigurar p/ remoto | Não suportado com Domínio executando — reinicie o Domínio |
 | Acesso remoto vira somente-leitura inesperadamente | Permissão "Acesso remoto de escrita ao Domínio" negada para o usuário da conexão |
 | Conexão recusa usuário | Conta especificada na aba Domínios Remotos não existe/senha errada NO DOMÍNIO REMOTO |

@@ -497,6 +497,7 @@ As regras abaixo vem, todas, de erro real:
    *Carregar*/*Mostrar*/*Abrir Editores* **param** no arquivo atual quando o Dominio fecha ou troca, *Salvar*/*Fechar
    Todos* **vao ate o fim** (nao perdem alteracoes), `/Refresh` deixa o lote terminar, e a perda do E3Server mostra "A
    conexao com o servidor foi perdida!" **uma vez**, depois de a janela de progresso fechar.
+   (g) Ate o **7.0.707**, feche a janela de opcoes do Dominio (E3 Admin da bandeja) antes de chamar `E3Admin /Close`.
 17. **Menu de contexto do Organizer: cursor real no no.** O Organizer escolhe o menu por `GetCursorPos`, nao
    pelo `lParam`: sem `SetCursorPos` sobre o no (rect por `TVM_GETITEMRECT` + `ClientToScreen`) vem o menu da
    area vazia (Procurar/Substituir/Verificacao). O rotulo de cada item sai por `MN_GETHMENU` +
