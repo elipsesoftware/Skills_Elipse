@@ -35,7 +35,7 @@ Quatro switches, nada mais:
 |---|---|
 | `/RUNSCRIPT <arquivo:Sub>` | Carrega e roda um VBS. O arquivo e o **proximo token**. 🔴 Passe **sempre** a Sub (`x.vbs:StudioMain`) — ver abaixo. |
 | `/SILENT` | Nenhuma caixa de mensagem — e o que torna a automacao viavel. Ao fim do script fecha o Studio e descarta edicoes pendentes; >= **7.0.627** um Dominio **em execucao** e preservado (ate 7.0.626 era parado). >= **7.0.645** a GUI abre **sem ativar**: o frame nasce maximizado e **atras** da janela em uso, sem pegar o foco do teclado, mesmo quando quem lanca esta em primeiro plano (console) ou o usuario parou de digitar; a tela de abertura deixa de ser *topmost* e Telas e Modeladores abertos por script tambem nao vem para a frente. O Studio volta ao normal ao ser chamado pela barra de tarefas ou clicado. Ate 7.0.644 o `/SILENT` roubava o foco como o modo normal. |
-| `-LEGACYACTIVEX` | Mantem os ActiveX antigos do MSForms 2.0 em vez de troca-los pelos nativos E3Controls, **se** o ActiveX estiver registrado na maquina; sem ele usa o nativo e registra no log LOADCONTEXT *"...despite -LEGACYACTIVEX"*. O Viewer lancado pelo Studio recebe a mesma opcao. **>= 7.0.691**; ate o **7.0.690** a opcao se chamava `/KEEPMSFORMS`, sem alias: cada build so aceita o nome da sua faixa. Medido no E3 x64 7.0.699: com a opcao, `MSFormsCompatibility` de um MSForms carregado da erro (continua ActiveX). |
+| `-LEGACYACTIVEX` | Mantem os ActiveX antigos do MSForms 2.0 e o TreeView, o ImageList e o ListView do MSComctlLib em vez de troca-los pelos nativos E3Controls, **se** o ActiveX estiver registrado na maquina; sem ele usa o nativo e registra no log LOADCONTEXT *"...despite -LEGACYACTIVEX"*. O Viewer lancado pelo Studio recebe a mesma opcao. **>= 7.0.691**; ate o **7.0.690** a opcao se chamava `/KEEPMSFORMS`, sem alias: cada build so aceita o nome da sua faixa. Medido no E3 x64 7.0.699: com a opcao, `MSFormsCompatibility` de um MSForms carregado da erro (continua ActiveX). |
 | `/HELP` ou `/?` | Ajuda. |
 
 Reconhecimento e **case-insensitive** e aceita `/` ou `-`.
@@ -123,6 +123,14 @@ grupo *"Versão do Viewer executado pelo Studio"*, escolhe qual o Studio executa
   ActiveX só de 32 bits abre em branco no x64: marque "Sempre x86" (ver `elipse-frame-viewer-setup`).
 - Não vale para o E3Admin nem para o "Novo Viewer" da caixa de reconexão: cada um abre a versão do próprio processo.
   No menu Atalhos do **E3Admin x64**, o clique abre Studio/Viewer x64 e **Ctrl+clique** abre os x86.
+- **ActiveX no x64:** `E3Alarm`, `E3Browser`, `E3Chart` e `E2Controls` funcionam; os controles do MSForms que
+  têm substituto, o TreeView, o ListView e o ImageList viram nativos (ver [`elipse-msforms`](../elipse-msforms/SKILL.md)). Um ActiveX só de 32 bits (ex.:
+  `RMChart`, `MultiPage`) impede a Tela de abrir, e a Verificação de Domínio lista a Tela como *"Objeto sem suporte em
+  64 bits"*: rode-a no Studio x64 antes de migrar.
+- **Aviso "ActiveX Não Disponível" para `E3Alarm`, `E3Browser` ou `E2Controls`** (do 6.0.44 ao **7.0.710**): aparece
+  quando um E3 antigo x86 está registrado na máquina. No 7.0.711 ou mais novo ele não aparece, sem precisar desregistrar
+  nada. Antes disso, registre com `regsvr32` as DLLs x64 da pasta do E3 (`E3Alarm.dll`, `E3Browse.dll` e
+  `E2Controls.dll`).
 
 ## 2. O contrato do script
 
@@ -207,9 +215,14 @@ fica esperando indefinidamente, e sem watchdog a espera vira "o teste ainda esta
 - **A UI que o próprio script pede continua abrindo e bloqueia:** `MsgBox`/`MsgBoxEx`, `ShowFilePicker`, `CreateFile`
   com assistente, `Login`, `Logout(True)` e sincronismo do Power/Water com `Quiet:=False`.
 
-🔴 **Não confie só no fim do processo:** espere a saída com timeout e, se o Studio não terminar em ~30–60 s depois
-do fim do script, encerre o processo (pelo PID do seu `Start-Process -PassThru`); leia o resultado do script por
-**arquivo/marcador** gravado pelo próprio script, não só pelo exit code.
+**Saída do processo depois do script (Power e Water).** Desde o **7.0.711**, o Studio iniciado com `/runscript` (com ou
+sem `/SILENT`) **não pré-carrega o CAD** e termina sempre. O CAD só é carregado quando o script usa `PowerConfig.CAD` ou
+`WaterConfig.CAD`, por isso o primeiro uso demora um pouco mais. O Studio aberto normalmente continua pré-carregando.
+
+🔴 **Em qualquer build, não confie só no fim do processo:** espere a saída com timeout. No Power e no Water **até o
+7.0.710**, se o Studio não terminar em ~30–60 s depois do fim do script, encerre o processo (pelo PID do seu
+`Start-Process -PassThru`). Leia o resultado do script por **arquivo/marcador** gravado pelo próprio script, não só
+pelo exit code.
 
 ## 3. Superficie do `Application` em design-time
 
@@ -229,6 +242,7 @@ do fim do script, encerre o processo (pelo PID do seu `Start-Process -PassThru`)
 | `SetScriptProgress` / `BlockScriptWindow` | `(Text)` / `()` — a janela de scripts em execucao e o **Abortar**; ver secao 8. Build sem a API (ate o 7.0.617) e o Viewer respondem `438` |
 | `Exit` | `(ReturnLevel=0, SaveOption=0, DomainOption=0)` |
 | `User` (propget) | login do usuario corrente (**nao** o FullName) |
+| `ProductLanguageId` (propget) | idioma do produto instalado: 1046 PTB, 1033 ENU, 11274 ESN. >= **7.0.711**, tambem no Viewer e no E3Run; ver [`creating-scripts-by-scripts`](../creating-scripts-by-scripts/SKILL.md) |
 | `OpenFile`, `InsertResource`, `RenameResource`, `DeleteResource`, `RenameFile`, `GetElipseX`, `RegisterLibraries`, `LoadReport` | ver secao 4 |
 | `DefragVolume` | `(Volume, [SizeBefore], [SizeAfter])` — desfragmenta PRJ/LIB/PKG **aberto** no Studio (>= **7.0.633**); out-params `VT_R8`; ver secao 4 |
 | `LoginUser`, `Logout`, `Login` | ver secao 5 |
@@ -300,7 +314,8 @@ invalido ou nao existe"* — mensagem que nao sugere a causa.
   dentro ele **recarrega o TypeLib do arquivo** — ele nao regenera nada.
 - **`GetElipseX("Lib.Classe")` ou `"Classe"`** devolve a definicao para leitura/edicao. Uma definicao
   **recem-criada so resolve depois do register**: o fluxo e mexer nas defs -> `RegisterLibraries 1` ->
-  usar/instanciar.
+  usar/instanciar. Do 7.0.519 ao **7.0.710**, uma definicao criada precisa ainda de uma segunda gravacao da lib antes do
+  register (ver [`elipse-elipsex-xcontrol`](../elipse-elipsex-xcontrol/SKILL.md)).
 - **Recursos** (`InsertResource` / `RenameResource` / `DeleteResource`): o `InsertResource` aceita **um
   arquivo qualquer**, nao so imagem, e devolve o nome do recurso relativo ao volume (serve para
   `IconPath`/`PictureFile`). `RenameResource` e `RenameFile` **sanitizam caractere invalido, truncam nome

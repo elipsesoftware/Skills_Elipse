@@ -591,9 +591,24 @@ Até então `Login`/`LoginUser`/`Logout` eram do **Viewer** (runtime, `IViewer`)
 | `0x000040` / 64 | `osServerUnavailable` | Servidor indisponível |
 | `0x000080` / 128 | `osUnsupportedAuth` | Autenticação não suportada |
 
-> 🔬 **Validados empíricos no Studio design-time 7.0.556 (2026-07-06):** `0` (sucesso) · `1` (sem contexto: sem domínio aberto / usuário vazio) · `2` (credencial inválida — senha errada/vazia OU usuário inexistente) · `4` (força-troca) · `16` (conta bloqueada) · `32` (conta desabilitada). `8` (expirada), `64` (servidor) e `128` permanecem **inferidos** (não testados — temporais/ambientais).
+> 🔬 **Validados empíricos no Studio design-time 7.0.556 (2026-07-06):** `0` (sucesso) · `1` (sem contexto: sem domínio aberto / usuário vazio) · `2` (credencial inválida — senha errada/vazia OU usuário inexistente) · `4` (força-troca) · `16` (conta bloqueada) · `32` (conta desabilitada). `8` (expirada) foi medido no 7.0.707 em `ChangeUserPassword`, com senha expirada e troca não permitida. `64` (servidor) e `128` permanecem **inferidos** (não testados — ambientais).
 
 **Valores de VALIDAÇÃO DE SENHA** (de `0x001000` em diante — retornados por `ChangePassword`/`ChangeUserPassword`, **não** pelo login): `osPasswordEmpty`=0x1000, `osPasswordAccessDenied`=0x2000, `osPasswordNotAlphaNumeric`=0x4000, `osPasswordNotMixedCase`=0x8000, `osPasswordTooSmall`=0x10000, `osPasswordLessNumbers`=0x20000, `osPasswordLessLetters`=0x40000, `osPasswordLessSpecials`=0x80000, `osPasswordSameAsUserName`=0x100000, `osPasswordReuseForbidden`=0x200000, `osPasswordMinimumAge`=0x400000.
+
+> **Trocar a senha por script (`ChangeUserPassword`):** para **outro** usuário, quem está logado precisa da permissão de
+> editar usuários; com ela, altera qualquer usuário.
+
+> **Troca de senha conta como tentativa de login.** Vale para `ChangeUserPassword`, para a janela `ChangePassword` e para
+> a troca obrigatória ou por senha expirada no login, no Viewer e no Studio.
+> - Senha antiga errada devolve `OpStatus` 2 e soma no **mesmo contador** do login. No limite configurado no Domínio a
+>   conta é bloqueada, e a senha certa passa a devolver 16. Uma troca certa zera a contagem.
+> - Senha **nova** recusada pela política (ex.: 0x10000, curta) não conta como tentativa.
+> - `ChangeUserPassword` também devolve 8 (senha expirada sem troca permitida), 32 (conta desabilitada) e 8192 (usuário
+>   sem permissão de trocar a senha). Usuário inexistente ou do Windows devolve 2.
+> - Não repita a troca em laço: teste o `OpStatus` e pare, ou a conta acaba bloqueada.
+
+> **`ChangeUserPassword` com `OpStatus` 1 ou erro `80030109` de vez em quando, até o 7.0.705:** a troca coincidiu com a
+> gravação dos usuários no Domínio; repita a operação. Desde o **7.0.706** o E3 Server repete a leitura sozinho.
 
 ```vb
 ' credenciais vindas de campos preenchidos PELO USUÁRIO (nunca hardcoded):

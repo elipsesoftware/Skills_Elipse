@@ -335,6 +335,7 @@ Controle **por usuário** (não por IP/chave como no Viewer), na aba Permissões
 | Tabelas divergem entre os 2 BDs locais | `EnableSynchronization` desabilitado, ou buffer de disco ainda reenviado — verifique conexão entre servidores |
 | Valores zerados após troca de servidor | Tags sem `Retentive = True` |
 | Domínio inteiro parou ao "parar só um servidor" | **Domínio - Parar afeta TODOS os servidores** — o correto era marcar o servidor Em Manutenção |
+| Domínio fechou sozinho e o log do E3Server traz `Domain closed by loadfromfile error` | O E3 Server não conseguiu ler o `.dom` ao recarregá-lo. **Desde o 7.0.706** ele mantém o Domínio, tenta de novo a cada ~10 s (`keeping the current Domain (error N of 3)`) e só fecha na 3ª falha seguida (~25 a 30 s): aí o arquivo está mesmo danificado ou preso. Restaure o `.dom` e reabra o Domínio. No par, falha passageira de 13 s, no ativo ou no reserva, não troca o servidor ativo (medido no 7.0.707). **Até o 7.0.705** bastava uma falha passageira: não deixe outro programa abrir o `.dom` em modo exclusivo |
 | Redundância não funciona em teste | **Modo Demo não suporta** Hot-Standby nem Domínios Remotos |
 | `GetObject("Remoto:...")` falha mesmo após rede voltar | `GetObject` não reconecta sozinho (diferente de Links) — re-execute o comando |
 | Conexão remota cai e detecção demora minutos | PING e heartbeat desmarcados simultaneamente |

@@ -266,6 +266,29 @@ All counters: `ActiveAlarms`, `ActiveNACKAlarms`, `ActiveCritAlarms` / `ActiveCr
 | `ReturnToService([ActorID])` | Restore from OOS. |
 | `GetAlarm()` | Returns a type-specific alarm config object (legacy — most properties are now directly accessible on the source itself). |
 
+**Retorno (Boolean) — `True` só quando a operação foi feita** (`Ack`, `Shelve` e `RemoveFromService` desde o **7.0.701**;
+`Unshelve` e `ReturnToService` sempre foram assim). `False` **não** gera erro de script:
+
+| Método | Devolve `False` quando |
+|---|---|
+| `Ack` | não há o que reconhecer (sem alarme, já reconhecido ou `*AckRequired = False`), ou a fonte está arquivada, fora de serviço ou suprimida por projeto |
+| `Shelve` | já arquivada, fora de serviço ou suprimida por projeto; `*AllowShelving = False`; `*ShelveMaxCount` atingido; `Duration` acima de `*ShelveMaxDuration` |
+| `RemoveFromService` | já fora de serviço, arquivada ou suprimida por projeto |
+| `Unshelve` / `ReturnToService` | a fonte não estava arquivada / não estava fora de serviço |
+
+- Parâmetro inválido (duração 0, motivo vazio) é **erro de script**, não `False`.
+- Depois do `Unshelve` o alarme volta **já reconhecido** (`Ack` devolve `False`); depois do `ReturnToService`, volta **não**
+  reconhecido (`Ack` devolve `True`).
+- ⚠️ **Até o 7.0.700** os três primeiros devolviam `True` em quase toda situação. Script que precisa rodar nas duas
+  versões confere o **estado** (`Shelved`, `OutOfService`, `ActiveNACKAlarm`), não o retorno. Ao atualizar, revise os scripts
+  que testam o retorno: eles passam a receber `False` nos casos acima.
+
+```vb
+If Not src.Shelve(30, "Em manutenção", Application.User) Then
+    MsgBox "O alarme não foi arquivado. Verifique a duração e o limite de arquivamentos."
+End If
+```
+
 ### Common AlarmSource properties
 
 | Property | Meaning |
@@ -508,6 +531,10 @@ Plus: `AboutBox`, `GetEventByIndex(Index)`, `GetFocusedEvent()`.
 
 `Click`, `DblClick`, `KeyDown(KeyCode,Shift)`, `KeyPress(KeyAscii)`, `KeyUp(KeyCode,Shift)`, `MouseDown(Button,Shift,X,Y)`, `MouseMove(Button,Shift,X,Y)`.
 
+> **Tab no `KeyDown` (`KeyCode` 9):** Tab e Shift+Tab geram um `KeyDown` por toque no E3Alarm, **depois** que o foco já
+> passou ao próximo objeto. 🕰️ Do 7.0.687 ao 7.0.704 o foco troca sem o evento: trate o `KeyCode` 9 no `KeyDown` da
+> **Tela**.
+
 ### Criando E3Alarm via script (CustomConfig em Studio design-time)
 
 **Validado empiricamente 2026-06-09:** `tela.AddObject("E3Alarm", True, "<nome>")` cria o controle. Setar `AlarmServer` como **string** (nome do objeto AlarmServer no Domínio) — o engine resolve a referência.
@@ -711,9 +738,9 @@ source *and* to every per-subcondition `*ShelveMaxDuration` (`Hi`/`HiHi`/`Lo`/`L
   which only the **Studio property grid** and the **E3Alarm columns** exercise. Before the fix, `5999999` rendered as
   **`34463:59`** — `99999` truncated to 16 bits. So a script-only probe cannot tell the builds apart: to
   verify the fix you must read the *formatted* value (grid/column) or the Shelve dialog.
-- ⚠️ **`Shelve(Duration, …)` returns `True` even when the ceiling rejects it** — silent rejection. The real
-  signal is `Shelved = False` plus `SuppressedAlarms = 0`. This is
-  the behaviour up to 7.0.706: check `Shelved` after the call — see also the `Ack`/`Shelve` return-value note.
+- **`Shelve(Duration, …)` above the ceiling returns `False`** and shelves nothing (≥ **7.0.701**). Up to 7.0.700 it
+  returned `True`; there the real signal is `Shelved = False`. See the return-value table in
+  *AlarmSource — common methods*.
 - Old projects keep working when opened in the new version: the ceiling only widens what is accepted.
 
 > Verified on **7.0.598** by two independent sources: a `/runscript` script across all

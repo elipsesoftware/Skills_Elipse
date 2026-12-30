@@ -192,6 +192,10 @@ GetObject("Viewer").InitialScreen = "hpFrames.hpInitialFrame" : GetObject("Viewe
 ```
 O XML do perfil é gerado em runtime pelo `hpObjects.XML.hpXMLCatalog_Navigation` (já vem com `RunOnStart=True`). O Viewer da HP faz login automático como "Visitante" e acrescenta "HighPerformance Demo Application" ao título da janela (medido em E3 x64 7.0.633 + HP 2.5.164, 08/10/2026).
 
+> 🟢 **A Demo que vem com o E3 usa a HP 2.6 desde o 7.0.718:** `ElipseE3Demo.dom`, baseada na HP **2.6.134**, com tema
+> escuro e título "Elipse E3 Demo Application" (`Caption` do `hpInitialFrame`). Abre no Viewer e no E3Web. É um exemplo
+> pronto da 2.6 para consultar. ⚠️ Ao trocar a HP 2.5 pela 2.6 numa aplicação, use a **2.6.134 ou mais nova**.
+
 > ✅ **Pipeline ponta a ponta (2026-07):** copiar Blank → `OpenDomain` → PRJ+driver+tags → `hp*` por script (`Label`/`Min`/`Max`/`DisplayUnit` + `Links.CreateLink "CurrentValue"`) → `hpBarGraphAlarmLimVertical` renderiza com OPC-UA ao vivo (**barra preenchida** + faixa normal/limites de alarme + rótulo + unidade). É a forma **PRONTA** de "valor em contexto" (§5). *(É indicador de BARRA com bandas de limite embutidas, NÃO o ponteiro-móvel do MAI manual do §5.)* Esse build usou Viewer próprio — **hoje: mantenha o Viewer HP + perfil (④)**.
 
 > 🟢 **Sinótico COMPLETO (2026-07):** 15 `hpBarGraphAlarmLimVertical` + 57 tags OPC-UA, renderiza ao vivo. Aprendizados:

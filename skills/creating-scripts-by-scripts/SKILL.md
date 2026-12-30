@@ -829,7 +829,7 @@ Estas funções estão sempre disponíveis em qualquer evento/script, sem precis
 |--------|-----|
 | `IIf(Condition, ExprTrue, ExprFalse)` | if-inline (avalia ambos os ramos!) |
 | `Choose(Index, v0, v1, v2, ...)` | retorna o valor pelo índice 0-based |
-| `E3Format(Value, [Format])` | formata valor com máscara Elipse |
+| `E3Format(Value, [Format])` | formata valor com máscara Elipse; arredonda como o `Format` do VB. Até o **7.0.701**, no x64, passe `Single` com `CDbl(...)` (ver [`elipse-screen-objects`](../elipse-screen-objects/SKILL.md), Gotcha #1c) |
 
 ### Qualidade OPC
 | Função | Uso |
@@ -847,11 +847,18 @@ Estas funções estão sempre disponíveis em qualquer evento/script, sem precis
 | `GetComputerName()` | nome da máquina |
 | `GetCurrentWindowsUserName()` | usuário Windows do processo |
 | `E3ProductVersionMajor/Minor/Build()` / `E3ProductString()` | versão do E3 |
+| `E3ProductLanguageId()` | idioma do **produto instalado** (não o do Windows): `1046` português, `1033` inglês, `11274` espanhol. ≥ **7.0.711**, em script, associação (inclusive em objeto de servidor) e XQuery, no Viewer, no E3Run e no Studio. Sempre o do processo que chama. Sem argumentos |
 | `MsgBoxEx(prompt, [buttons], [title], [PosX], [PosY])` | MsgBox **com posição** (Long do botão). **Só em script**: em associação é recusado desde o **7.0.641** |
 | `CreateGUID()` | GUID novo como **String de 38 caracteres** `{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}`, hexadecimal maiúsculo (≥ **7.0.640**). Sem argumentos (`CreateGUID(1)` dá erro); um `Dim CreateGUID` local tem precedência |
 
 > 🔑 **`CreateGUID()` substitui o `CreateObject("Scriptlet.TypeLib").Guid`** — mesmo formato, e funciona também
 > no **E3Web**, onde o `Scriptlet.TypeLib` não existe. Sem chaves: `Mid(CreateGUID(), 2, 36)`.
+>
+> 🔑 **Idioma do outro processo:** a propriedade `Application.ProductLanguageId` (somente leitura, ≥ 7.0.711, nos três
+> `Application`) dá o mesmo código e pode ser lida de longe: num script do Viewer,
+> `Application.GetObject("Dados").Application.ProductLanguageId` é o idioma do **servidor**. Em associação de objeto de
+> servidor, use `E3ProductLanguageId()`. `Application.ViewerLanguageId` continua existindo no Viewer, com o mesmo valor,
+> e é a opção até o 7.0.710.
 >
 > 🔴 **Funções globais que NÃO valem em expressão de link/associação (≥ 7.0.641):** `MsgBoxEx` e
 > `XQuery` foram para o módulo **só de script**. Numa associação elas ficam com valor Null e
@@ -1009,6 +1016,15 @@ Next
 > Tela não refaz o `OnPreShow`. **Validado no Power 7.0.652:** na Tela, `AddUserEvent` + `AddScript`
 > persistem (`Link`, `Type = 2` e o script relidos após reabrir o Domínio); no Hist, o evento dispara em runtime e
 > libera a gravação (padrão "liberar gravação" da [`elipse-historian-hist`](../elipse-historian-hist/SKILL.md)).
+
+> 🟢 **Evento de usuário que apaga o próprio dono (`Parent.DeleteObject Name`): use a partir do `7.0.705`.**
+> O objeto é apagado e o script vai até o fim (as linhas depois do `DeleteObject` rodam). Vale para objetos de Tela e
+> de servidor, nos três tipos de evento, e também para apagar o pai, o grupo ou o XControl que contém o objeto. Se o
+> objeto tem outros eventos no mesmo gatilho, só o primeiro roda.
+> - **Até o 7.0.704**, apague o objeto pelo script de **outro** objeto.
+> - 🔴 **Num evento tipo 0, a condição não pode já ser verdadeira quando o objeto ativa** (partida do Domínio, abertura
+>   da Tela ou objeto criado por script). Faça a condição ficar verdadeira só depois da ativação, ou apague por outro
+>   objeto.
 
 #### Methods
 

@@ -471,6 +471,11 @@ Para uma estrutura clássica com header fixo:
      faixa (`"150%"` passa); a faixa > 0 e < 100 % é regra só do `Split`. Em runtime vale o mesmo (erro 5).
    - **`SplitBorder = False`** tira a faixa de borda entre o principal e o secundário em runtime. Só vale no
      Divisor **principal** (sem efeito no restante); default `True` (manual). Funciona por script.
+   - **Operador arrastar o divisor em execução** exige `SplitResizable` **e** `SplitBorder` em `True`; com um deles em
+     `False` o divisor não se move. O novo tamanho é aplicado ao soltar o botão e aparece no `SplitValue` do principal.
+     `Esc` não cancela o arraste (medido no 7.0.714). Desde o **7.0.706** o marcador do arraste acompanha o mouse em
+     qualquer monitor, em popup (`GetFrame`) e em `DoModal`, inclusive com a flag 256 (sempre no topo). Em build
+     anterior com vários monitores, deixe o **principal como o mais à esquerda** no Windows.
 3. Divida o `Inferior` de novo para o footer. (≥ 7.0.652, por script: `raiz.Split(1, 2500)` e
    depois `Split` no secundário.)
 
@@ -503,7 +508,8 @@ Header e Footer permanecem visíveis.
 | `.Close(code)` | FrameSet | Fecha janela (popup). |
 | `.CaptureScreen(file)` | FrameSet | Screenshot pro BMP. |
 | `.MoveFrame(x, y, w, h)` | FrameSet | Move/redimensiona frame popup. |
-| `.SetFrameOptions(Title, [Flags])` | FrameSet | Título + estilo da janela. Flags = `FrameSetOptionFlags` (foTitleBar=1, foClose=2, foResize=32, foStayOnTop=256, foCenter=2048...) |
+| `.SetFrameOptions(Title, [Flags])` | FrameSet | Título + estilo da janela. Flags = `FrameSetOptionFlags` (foTitleBar=1, foClose=2, foResize=32, foStayOnTop=256, foCenter=2048...). Chamado de uma Tela dentro de um **painel** do Quadro, age na janela inteira (≥ 7.0.715; até o 7.0.704 dava erro `0x80004005`) |
+| `Caption` do Quadro (propriedade) | Quadro aberto na janela | O título da janela é `<título> - <Caption>` e **acompanha a troca em execução**, por script (`Me.Caption`) ou Associação, em `GetFrame`, `DoModal` e na Tela inicial (≥ **7.0.715**; antes ficava o texto da abertura). Só vale o Quadro **externo**: o `Caption` de um Quadro ou Tela dentro de um painel não muda o título |
 | `.MaximizeFrame` / `.MinimizeFrame` / `.RestoreFrame` | FrameSet | Estado da janela do frame popup |
 | `.BringToFront` / `.SetForegroundWnd` | FrameSet | Traz pra frente / ativa a janela do frame |
 | `.FlashWindow(Number, Time)` | FrameSet | Pisca a janela (chamar atenção) |
@@ -602,7 +608,7 @@ $lim = (Get-Date).AddSeconds(60); while((Get-Process E3Run -EA SilentlyContinue)
 > 🔑 **Viewer SOMENTE LEITURA (sem comandos nem escrita):** `"<produto>\Bin32\E3Viewer.exe" <servidor> /READONLY`
 > (ex.: `E3Viewer.exe localhost /READONLY`), ou na caixa de conexão do Viewer (aberta quando não se passa servidor)
 > marcar *"Iniciar o Viewer no modo apenas de leitura"*. Outras opções da linha de comando: `/SCREEN <Tela>` (Tela
-> inicial), `/CACHEPATH <pasta>`, `/PARAMS ...`, `/NOPING`, `/USESERVERS`, `-LEGACYACTIVEX` (mantém os ActiveX do MSForms em vez dos nativos; até o 7.0.690 se chamava `/KEEPMSFORMS`), `/HELP`. Para conferir em
+> inicial), `/CACHEPATH <pasta>`, `/PARAMS ...`, `/NOPING`, `/USESERVERS`, `-LEGACYACTIVEX` (mantém os ActiveX do MSForms e o TreeView/ListView/ImageList do MSComctlLib em vez dos nativos, ver [`elipse-msforms`](../elipse-msforms/SKILL.md); até o 7.0.690 se chamava `/KEEPMSFORMS`), `/HELP`. Para conferir em
 > runtime, a sessão do Viewer em `[?Server]` tem `ReadOnly = True` (ver `elipse-server-runtime-info`).
 >
 > 🔴 **`-CACHEPATH` do `E3Viewer` só aceita DISCO LOCAL (a partir do 7.0.600; testado no 7.0.647).**

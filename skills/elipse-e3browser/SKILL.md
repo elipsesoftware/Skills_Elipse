@@ -320,6 +320,12 @@ Besides `KeyPress`/`MouseMove`/`OnDrawRow`/`OnFormatCell`, the E3Browser also fi
 | `MouseDown(Button, Shift, X, Y)` | `X`/`Y` in pixels | A mouse button is pressed |
 | `MouseUp(Button, Shift, X, Y)` | `X`/`Y` in pixels | A mouse button is released |
 
+> **Tab no `KeyDown` (`KeyCode` 9):** Tab e Shift+Tab geram um `KeyDown` por toque no E3Browser e passam o foco adiante.
+> O evento roda **depois** da troca de foco. Um `SetFocus` ou `OpenScreen` dentro do script prevalece sobre ela.
+> - 🕰️ **Do 7.0.687 ao 7.0.704** o Tab troca o foco sem gerar o evento no objeto: trate o `KeyCode` 9 no `KeyDown` da
+>   **Tela**, que sempre o recebe. Até o 7.0.704, faça o mesmo para o Shift+Tab quando o objeto anterior for outro
+>   ActiveX com janela (ex.: E3Alarm).
+
 ---
 
 ## FieldCollection — collection of columns

@@ -406,7 +406,7 @@ dl.BorderColor = 255 : dl.BorderWidth = 30   ' vermelho, espessura (ECO_COLOR/BG
 
 ```vb
 Set conn = Screen.Item("Conector1")
-Set pt = conn.Points.Item(0)
+Set pt = conn.Points.Item(1)                     ' base 1: Item(1)=Begin, Item(2)=End; Item(0) dá err 5
 pt.ConnectTo Screen.Item("Tanque1"), "Saida"     ' connect to slot by name
 ' ...
 pt.Disconnect
@@ -421,6 +421,22 @@ pt.Disconnect
 Read-only props: `IsConnected`, `Name`, `X`, `Y`.
 
 Collection methods: `AddPoint`, `DeletePoint`, `Item(Index)`, `Count`.
+
+> 🟢 **Espelhar ou girar um conector ligado (≥ `7.0.702`):** as pontas ligadas ficam nos pontos de conexão e o
+> `IsConnected` corresponde à posição delas. Vale para `FlipHorizontal`, `FlipVertical`, `Width`/`Height` negativo, o
+> Espelhar do Studio, e para o conector dentro de um grupo ou `DynamicRotate` que gira. Os pontos do meio seguem a
+> operação.
+> - **Conector com uma ponta ligada só:** no Flip, a ponta solta não é espelhada em volta da ligada; vai para o mesmo
+>   `X` (FlipH) ou `Y` (FlipV) dela. Com os dois Flips o conector fica com comprimento zero e some da Tela, e nenhum
+>   Flip o traz de volta. É assim por design. Para inverter o lado, use `Width` ou `Height` negativo, que mantém o
+>   tamanho, ou ligue as duas pontas.
+> - **`DynamicRotate` com o conector dentro e o objeto ligado fora:** a ponta ligada fica parada no objeto enquanto os
+>   pontos do meio giram.
+> - Conector sem nenhuma ponta ligada espelha inteiro, em qualquer build.
+> - 🕰️ **Até o 7.0.701**, mova o conector ou os objetos ligados depois de espelhar, para as pontas voltarem aos objetos;
+>   não confie no `IsConnected` nesse intervalo.
+> - Não dá para ligar conector a `DrawString`, `DrawPicture` nem `DrawScale`: não têm pontos (`Slots.Count = 0`) e o
+>   `ConnectTo` dá err 5.
 
 > 🟢 **Descobrir os slots de um objeto — `Obj.Slots` (somente leitura, ≥ `7.0.623`).**
 > Em versão liberada a partir do **7.0.623**; ✅ testado e validado no Power x64 **7.0.640**. A coleção entrou no 7.0.605, mas entre o 605 e o 622
@@ -877,6 +893,24 @@ rel.Links.CreateLink "Value", "Sistema.Relogio.Value", 0
 > 🔴 **`mm` não é contextual.** Edições anteriores desta skill recomendavam `dd/mm/yyyy hh:mm:ss`: revise os scripts
 > escritos com ela e troque por `dd/MM/yyyy HH:mm:ss`. `hh:nn:ss` também não serve: mostra `10:nn:15`.
 
+### 🔢 Gotcha #1c — Format de número REAL: arredondamento e faixa de versão
+
+O valor exibido é o real arredondado para o formato, igual em x64 e x86 e com a mesma regra do `Format` do VB
+(`8.235` com `0.00` = `8.24`; `-8.235` = `-8.24`). Vale para o `Format` do DrawString (valor por link ou por script) e para o
+`E3Format`, no Viewer e no E3Run. Num `Double`, os **15 primeiros dígitos** significativos são garantidos; o 16º ainda pode
+diferir do valor exato.
+
+⚠️ **Até o 7.0.701** havia três diferenças:
+
+| Onde | Valor | Formato | Mostrava | Certo |
+|---|---|---|---|---|
+| x64, `Single` logo abaixo de uma potência de 10 | `0.99999994` | `0.00` | `0.10` | `1.00` |
+| x64, inteiro grande num real (7º dígito do `Single`, 16º do `Double`) | `8388609` | `0` | `8388610` | `8388609` |
+| x86, valor terminado em 5 | `8.235` | `0.00` | `8.23` | `8.24` |
+
+Nesses builds, em script, use `E3Format(CDbl(v), "0.00")` quando `v` for `Single`: evita o valor 10 vezes menor. Um
+fator de potência ou percentual `Single` perto de 1, 10 ou 100 é o caso típico. O E3Run x64 é afetado mesmo com o Viewer x86.
+
 ---
 
 ### 🚨 Gotcha #2 — `ForegroundColor` exige combo de propriedades
@@ -981,7 +1015,7 @@ Just two extra properties on top of standard rectangle:
 
 Botão de comando **nativo do Panel** (coclass `CommandButton`; no painel de Propriedades do Studio o título aparece como `(Panel.CommandButton)` e os enums têm prefixo `e3c…`), **não** o `MSForms.CommandButton` ActiveX (esse tem enums `fm…` — ver [`elipse-msforms`](../elipse-msforms/SKILL.md)). Tem aparência de botão Windows com `Caption`, ícone opcional (`Picture`) e tecla aceleradora.
 
-> **Onde fica: menu `Inserir → Controles`** (v7.0; confira se o menu existe na sua versão). `Inserir → Controles` = nativo (`e3c…`); `Inserir → MSForms` = ActiveX (`fm…`).
+> **Família E3Controls (menu `Inserir → Controles`, v7.0):** este CommandButton faz parte dos controles nativos que **substituem** os ActiveX do MSForms (CommandButton, ToggleButton, CheckBox, OptionButton, Label, Image, TextBox, ListBox, ComboBox, ScrollBar, SpinButton) e do MSComctlLib (TreeView, ListView, ImageList). `Inserir → Controles` = nativo (`e3c…`); `Inserir → MSForms` = ActiveX (`fm…`). Modos Strict e Normal, conversão de aplicações antigas e diferenças: [`elipse-msforms`](../elipse-msforms/SKILL.md), "Controles nativos (E3Controls)".
 
 ### Properties
 
@@ -991,7 +1025,7 @@ Botão de comando **nativo do Panel** (coclass `CommandButton`; no painel de Pro
 | `Value` | bool | Estado **pressionado** do botão |
 | `Picture` | Picture | Imagem exibida no botão |
 | `PicturePosition` | `e3cPicturePosition` | Posição da imagem em relação ao Caption |
-| `Accelerator` | string | Tecla aceleradora (Alt+letra). Ignorada com o botão escondido, desabilitado ou fora da camada (>= 7.0.700; ver "Foco por script e tecla de atalho") |
+| `Accelerator` | string | Tecla aceleradora (Alt+letra). Ignorada com o botão escondido, desabilitado ou fora da camada (>= 7.0.700; ver "Foco por script e tecla de atalho"). Caractere que pede Shift ou AltGr (`+`, `@`, `/`): a combinação depende do `MSFormsCompatibility` (>= 7.0.711; ver [`elipse-msforms`](../elipse-msforms/SKILL.md)) |
 | `WordWrap` | bool | Quebra o texto em múltiplas linhas |
 | `TakeFocusOnClick` | bool | Recebe o foco ao ser clicado |
 | `Locked` | bool | Bloqueia entrada do usuário |
@@ -1204,13 +1238,13 @@ Quando `Status` vira False, o `Angulo` congela (`Enabled=False`) e — como o `V
 ## Foco por script e tecla de atalho: `SetFocus` e `Accelerator`
 
 🔴 **Mudança de comportamento no 7.0.700.** Um objeto que o
-usuário não vê ou não pode usar não recebe mais o foco nem o atalho. Isso vale quando o objeto **ou um dos pais dele**
+usuário não vê ou não pode usar não recebe o foco nem o atalho. Isso vale quando o objeto **ou um dos pais dele**
 (um `DrawGroup`, por exemplo) está com `Visible = False`, `Enabled = False` ou fora das camadas (`Layer`) da Tela:
 
-| | >= 7.0.700 | até 7.0.699 |
-|---|---|---|
-| `obj.SetFocus` | Não faz nada e **não gera erro**; o foco fica onde estava | Não considera `Visible`, `Enabled` nem `Layer`: confira no script antes de chamar |
-| Alt + letra (`Accelerator`) | O objeto é ignorado; outro objeto visível com a mesma letra recebe | Não considera `Visible`, `Enabled` nem `Layer`: limpe o `Accelerator` do objeto escondido |
+| | >= 7.0.700 |
+|---|---|
+| `obj.SetFocus` | Não faz nada e **não gera erro**; o foco fica onde estava |
+| Alt + letra (`Accelerator`) | O objeto é ignorado; outro objeto visível com a mesma letra recebe |
 
 - **Primeiro mostre ou habilite, depois dê o foco.** `SetFocus` antes de mudar o `Visible`, o `Enabled` ou o `Layer` não
   tem efeito, e sem erro para avisar:
@@ -1222,9 +1256,15 @@ Screen.Item("SetpointSenha").SetFocus          ' depois do Visible, nunca antes
 
 - Para saber se o foco foi mesmo para o objeto, leia `obj.HasFocus` em seguida; não use o `Err.Number`.
 - **Até o 7.0.699**, confira `Visible`, `Enabled` e `Layer` no script antes do `SetFocus` e limpe o `Accelerator`
-  enquanto o objeto estiver escondido.
+  ao esconder ou desabilitar o objeto.
 - Vale igual para os controles nativos, para os ActiveX do MSForms e para o `DrawString` Setpoint. A tecla Tab já pulava
   esses objetos, e o objeto que tem o foco já o perdia ao ser escondido ou desabilitado.
+
+**Script disparado pela troca de foco** (`Validate` ou evento de usuário no `HasFocus`), a partir do **7.0.705**: pode
+apagar com `DeleteObject` o objeto que vai receber o foco ou o que acabou de recebê-lo, abrir outra Tela com
+`OpenScreen` ou fechar o Quadro. Quando o objeto é apagado, o foco vai para o primeiro da ordem de tabulação. **Até o
+7.0.704**, faça isso em outro momento, por exemplo no `Click` de um botão. Em qualquer build, não apague por esse
+caminho um **ActiveX** que o usuário está clicando.
 
 ## `Font` sub-object
 

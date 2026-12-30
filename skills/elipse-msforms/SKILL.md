@@ -11,7 +11,8 @@ description: >
   exclusivos. (4) Picture GIF-sem-alpha/JPG/BMP usa o pixel do canto inferior esquerdo como
   transparente. Triggers: "TextBox", "ComboBox", "ListBox", "AddObject List", "CommandButton",
   "OptionButton", "AddItem", "Multiline", "PasswordChar", "SpinButton", "DOIS CommandButton",
-  "e3c vs fm enums", "TripleState", "GroupName", "GIF transparency".
+  "e3c vs fm enums", "TripleState", "GroupName", "E3Controls", "MSFormsCompatibility",
+  "TreeView", "ListView".
 ---
 
 # Elipse E3 / Power — Microsoft Forms (MS Forms) controls
@@ -23,6 +24,13 @@ The standard set of Microsoft Forms ActiveX widgets — `TextBox`, `ComboBox`, `
 > - [`creating-scripts-by-scripts`](../creating-scripts-by-scripts/SKILL.md) — scripts in `Click`, `Change`, `KeyPress`, `Scroll`, etc.
 > - [`elipse-color-units-reference`](../elipse-color-units-reference/SKILL.md) — colors and Himetric units (same as screen objects).
 > - [`elipse-frame-viewer-setup`](../elipse-frame-viewer-setup/SKILL.md) — opening login screens / modal dialogs that contain MS Forms.
+
+> 🧭 **DIREÇÃO DO PRODUTO — use os controles NATIVOS da família E3Controls** (menu `Inserir → Controles`, classes
+> `Panel.*`, enums `e3c…`). Na 7.0 eles substituem os ActiveX do MSForms e também o TreeView, o ListView e o ImageList do
+> MSComctlLib, em x86 e x64, com os **mesmos nomes** de propriedades, métodos e eventos: a API descrita nesta skill vale
+> para eles. Ao abrir uma aplicação antiga, o Studio e o Viewer fazem a troca sozinhos. Leia **"Controles nativos
+> (E3Controls)"** logo abaixo antes de gerar ou converter Telas. Para botão e texto simples, o `DrawString` continua
+> sendo a escolha mais previsível ([`elipse-screen-objects`](../elipse-screen-objects/SKILL.md)).
 
 > 🔴 **O Microsoft Forms pode NÃO estar instalado (a partir do 7.0.701).** Nos instaladores Full e
 > Viewer do E3, Power e Water, "Microsoft Forms 2.0" virou um componente **opcional**:
@@ -36,6 +44,108 @@ The standard set of Microsoft Forms ActiveX widgets — `TextBox`, `ComboBox`, `
 > Sem o componente não há `FM20.DLL` nem a ajuda `fm20.chm`, e uma aplicação que usa os ActiveX desta skill precisa dele
 > **em cada máquina** que abre o Studio ou o Viewer. O componente é de **32 bits** (`SysWOW64\FM20.DLL`). Antes de criar
 > ou entregar um app com MSForms, confirme que a instalação do cliente não foi Mínima nem com `/NOACP`.
+
+---
+
+## Controles nativos (E3Controls): os substitutos do MSForms e do MSComctlLib
+
+| Original | Nativo (`TypeName`) | A partir do |
+|---|---|---|
+| MSForms | `CommandButton`, `ToggleButton`, `Label`, `SpinButton`, `ScrollBar`, `TextBox`, `OptionButton`, `Image` | 7.0.711 |
+| MSForms | `CheckBox`, `ListBox` | 7.0.715 |
+| MSForms | `ComboBox` | 7.0.718 |
+| MSComctlLib | `TreeView`, `ImageList` | 7.0.711 |
+| MSComctlLib | `ListView` | 7.0.715 |
+
+**Sem substituto, continuam ActiveX:** `Frame`, `MultiPage`, `TabStrip`, `UserForm` e a família `HTML*` do MSForms;
+`Toolbar`, `TabStrip`, `ImageCombo` e `StatusBar` do MSComctlLib. Eles não funcionam no Studio nem no Viewer **x64** se
+só houver a versão de 32 bits, e os do MSComctlLib não conseguem usar um `ImageList` já convertido.
+
+### Criar por script
+
+`tela.AddObject("ListBox", True, "Lista1")`. Os nomes antigos (`"MSForms.ListBox"`, `"Forms.ListBox.1"`,
+`"MSComctlLib.TreeView"`) **também criam o nativo**, mesmo com o ActiveX registrado. Para obter o ActiveX, abra o Studio
+ou o Viewer com `-LEGACYACTIVEX` **e** tenha o ActiveX registrado; sem ele, vem o nativo e o log registra
+*"...despite -LEGACYACTIVEX"*. Para saber qual está na Tela, leia `MSFormsCompatibility`: no ActiveX dá erro 438.
+
+### Aplicação antiga: o que acontece ao abrir
+
+- Studio e Viewer trocam os objetos **na carga**, sem aviso e sem marcar o projeto como modificado. O arquivo só muda ao
+  salvar a Tela.
+- 🔴 **Tela convertida e salva não abre nem executa em versões anteriores do E3.** O Studio avisa a
+  versão mínima ao salvar; responder Não cancela. Guarde uma cópia antes de salvar.
+- `-LEGACYACTIVEX` (Studio e Viewer) mantém os ActiveX, se registrados.
+
+### Os dois modos: Strict e Normal
+
+`MSFormsCompatibility` (nos do MSComctlLib, **`MSComctlCompatibility`**; o `ImageList` não tem modo): **`1` = Strict**,
+imita o original e é o dos objetos convertidos; **`0` = Normal**, segue o Windows e os demais objetos do E3 e é o dos
+objetos novos, **inclusive os criados por script com o nome antigo**. Um script escrito para o MSForms espera o Strict:
+ao recriar por script um objeto de aplicação antiga, grave `obj.MSFormsCompatibility = 1`.
+
+| Para o script | Strict (1) | Normal (0) |
+|---|---|---|
+| `Shift` dos eventos | 1 = Shift, 2 = Ctrl, 4 = Alt | 4 = Shift, 8 = Ctrl, sem o Alt |
+| `X`, `Y` dos eventos de mouse | relativos ao controle: pontos (MSForms) ou pixels (MSComctlLib) | coordenadas da Tela |
+| `HitTest` do TreeView/ListView | twips: multiplique o `X` e o `Y` do evento por 15 | as mesmas coordenadas do evento |
+| Gravar `Value` por script em Toggle, Check e OptionButton | `Change` e `Click` (Option: só ao gravar `True`) | só `Change` |
+| `Value = Null` nesses três | sempre aceito | só com `TripleState = True`; sem ele, erro 380 |
+| Ciclo do clique com `TripleState` (Toggle e Check) | False → Null → True | False → True → Null |
+| Clique no OptionButton já selecionado | nenhum evento | `Click` |
+| Setas num grupo de OptionButtons | nada | selecionam o próximo do grupo |
+| `Cancel = True` no `DblClick` (controles do MSForms) | ignora o segundo clique | sem efeito |
+| `RemoveItem` do item selecionado (ListBox simples) | seleciona o que ficou no lugar, com `Change` e `Click` | fica sem seleção, só `Change` |
+| ComboBox: gravar `Text`/`Value` igual a um item | não diferencia maiúsculas | diferencia |
+| ComboBox: `Text = ""` com `Style = 2` | erro 380 | tira a seleção |
+| ComboBox: decimal em `ColumnWidths`/`ListWidth` | sempre ponto | formato do Windows |
+| TextBox e ComboBox: desfazer | só Alt+Backspace | Ctrl+Z ou Alt+Backspace |
+| TextBox: `TabKeyBehavior`, `IntegralHeight`, `EnterFieldBehavior` | sem efeito | funcionam |
+| Roda do mouse em TextBox `MultiLine` e ListBox | não rola o texto nem a lista | rola |
+| `PageUp`/`PageDown` no SpinButton | anda 1 | anda 10 × `SmallChange` |
+| ListView: primeiro item de uma lista vazia | entra selecionado | entra sem seleção |
+
+**Nos dois modos:** valor ou cor inválidos dão **erro 380**, e `Font = Nothing` dá erro 5. `KeyCode.Value = 0` (no
+`KeyDown`) ou `KeyAscii.Value = 0` (no `KeyPress`) cancela a tecla; `KeyCode = 0`, **sem o `.Value`, não faz nada**.
+`AutoSize` é aceito e não tem efeito. `MouseIcon` só aceita ícone ou cursor.
+
+### O que revisar numa aplicação convertida
+
+1. 🔴 **Ordem dos objetos:** `ListBox`, `TreeView` e `ListView` originais ficam sempre por cima; os nativos seguem a
+   ordem da Tela, e um desenho à frente passa a cobri-los. Use `BringToFront` ou mude a ordem no Studio.
+2. **Links em `FlipHorizontal`/`FlipVertical`** mostram `???`: essas propriedades não existem nos nativos.
+3. **`Image.Picture` sem figura** devolve um objeto com `Type = 0`, não `Nothing`: troque `Picture Is Nothing` por
+   `Picture.Type = 0`.
+4. **`ListBox.Value` sem seleção** é `Null`; no MSForms é `""`. `If lst.Value = "" Then` deixa de entrar: teste
+   `lst.ListIndex = -1` *(medido no 7.0.699)*.
+5. **Scripts que não rodam mais:** `BeforeDragOver`, `BeforeDropOrPaste` e `Error` (MSForms) e os eventos `OLE*`
+   (MSComctlLib). Quem arrasta e solta no TreeView/ListView precisa do `-LEGACYACTIVEX`, só em x86.
+6. **Itens e nós não ficam salvos na Tela**, como no original: preencha a lista por script.
+7. **Desabilitar ou esconder o grupo** faz o TreeView e o ListView pararem de responder ao mouse.
+8. **Associação ao `SelectedItem`** do TreeView/ListView acompanha a seleção (o valor é o texto);
+   `SelectedItem.Text` ou `Nodes.Count` numa associação não se conecta: use script.
+
+### Tecla de atalho (`Accelerator`), >= 7.0.711
+
+Com caractere que pede Shift ou AltGr, a combinação muda com o modo. Teclado ABNT2:
+
+| `Accelerator` | Strict | Normal |
+|---|---|---|
+| `+` | Alt+= | Alt+Shift+= ou Alt com o `+` numérico |
+| `:` | Alt+; | Alt+Shift+; |
+| `@` | Alt+2 | Alt+Shift+2 |
+| `/` | Alt+Q | Alt+/ |
+| `?` | Alt+W | Alt+Shift+/ |
+
+No Normal o atalho também funciona sem o Alt quando o controle tem o foco, e `~`, `^` e `´` não servem de atalho. Do
+7.0.711 ao 7.0.718, evite muitos objetos com `Accelerator` no Normal na mesma Tela.
+
+### Cuidados de uso (medidos do 7.0.715 ao 7.0.720)
+
+- **TextBox:** `Cut` e `Paste` por script alteram o texto mesmo com `Locked = True`: teste o `Locked` antes.
+- **ComboBox em que o usuário digita, no Normal:** não associe o `Value` a um Tag; grave o Tag por script.
+- **ListBox no Strict com `Locked = True`:** a seleção não muda, mas os eventos de mouse e teclado ainda chegam.
+- **Trocar a tecla no `KeyDown`** (`KeyCode.Value = 32`) funciona nos quatro botões desde o 7.0.719; em
+  TextBox, prefira `KeyCode.Value = 0` e faça a ação por script.
 
 ---
 
@@ -71,7 +181,7 @@ MS Forms controls (ActiveX placed inside a Screen)
 
 > 🔴 **Correção:** uma versão anterior desta skill afirmava que `Frame`/`MultiPage`/`TabStrip`/`Image` "não fazem parte do subconjunto Elipse". **Errado** — o menu **Inserir → MSForms** os lista (confirmado via screenshot do menu). A skill apenas **não os detalhava**.
 
-🟢 **Instanciam por SCRIPT — validado 7.0.561:** `AddObject("MSForms.<Nome>", True, "Nome")` criou **todos os 15 do menu** com `Err=0`, **tanto numa Tela quanto dentro de um XControl** (incl. `Frame`/`Image`/`MultiPage`/`TabStrip`/`UserForm`). ClassName = **`MSForms.<Nome>`**. Confirmados no menu mas **ainda NÃO detalhados** aqui (não documentar propriedades por chute — pedir screenshot do painel de Propriedades quando precisar):
+🟢 **Instanciam por SCRIPT — validado 7.0.561:** `AddObject("MSForms.<Nome>", True, "Nome")` criou **todos os 15 do menu** com `Err=0`, **tanto numa Tela quanto dentro de um XControl** (incl. `Frame`/`Image`/`MultiPage`/`TabStrip`/`UserForm`). ClassName = **`MSForms.<Nome>`**. Na 7.0, os nomes que têm substituto (inclusive `MSForms.Image`) criam o **nativo**; ver "Controles nativos (E3Controls)". Confirmados no menu mas **ainda NÃO detalhados** aqui (não documentar propriedades por chute — pedir screenshot do painel de Propriedades quando precisar):
 
 | Controle | O que é (resumo) |
 |----------|------------------|
@@ -190,6 +300,9 @@ End Sub
 | `Error(Number, Description, SCode, Source, HelpFile, HelpContext, CancelDisplay)` | An error occurred on this control. Set `CancelDisplay = True` to swallow the default error dialog. |
 | `KeyPress(KeyAscii)` | ANSI key pressed. Same caveats as for native screens — Tab/Del/arrows don't fire here. |
 
+> `BeforeDragOver`, `BeforeDropOrPaste` e `Error` só existem no ActiveX (`-LEGACYACTIVEX`); os controles nativos da 7.0 não
+> têm esses eventos.
+
 Plus standard inherited events: `Click`, `DblClick`, `KeyDown(KeyCode, Shift)`, `KeyUp(KeyCode, Shift)`, `MouseDown`, `MouseUp`, `MouseMove` (per control as documented).
 
 ### Per-control extra events
@@ -210,7 +323,7 @@ Plus standard inherited events: `Click`, `DblClick`, `KeyDown(KeyCode, Shift)`, 
 | Property | Default | Meaning |
 |----------|---------|---------|
 | `Accelerator` | `""` | Underlined letter shortcut (`&` in `Caption`) |
-| `AutoSize` | False | Resize control to fit content |
+| `AutoSize` | False | Accepted, no effect in E3 |
 | `BackStyle` | `1` (Opaque) | See enum below |
 | `Caption` | — | Visible text |
 | `Font` | Arial | Sub-object — see below |
@@ -388,18 +501,18 @@ If IsNull(Screen.Item("CheckBox1").Value) Then ' Tripple state in Null
 > |---|------------------------|--------------------------|
 > | Família | **Nativo Elipse** (Panel) | **ActiveX MS Forms** (foco deste doc) |
 > | Prefixo dos enums no painel | **`e3c…`** — `e3cBackStyleOpaque`, `e3cPicturePositionAboveCenter`, `e3cMousePointerDefault` | **`fm…`** — `fmBackStyleOpaque`, `fmPicturePositionAboveCenter`, `fmMousePointerDefault` |
-> | Props exclusivas | — (não tem `AutoSize`, nem `FlipHorizontal`/`FlipVertical`) | **`AutoSize`, `FlipHorizontal`, `FlipVertical`** |
+> | Props exclusivas | `MSFormsCompatibility` (`AutoSize` existe, sem efeito; não tem `FlipHorizontal`/`FlipVertical`) | **`AutoSize`, `FlipHorizontal`, `FlipVertical`** |
 > | Props em comum | `Caption`, `Picture`, `PicturePosition`, `WordWrap`, `Accelerator`, `Enabled`, `Locked`, `MouseIcon`, `MousePointer`, `TabStop`, `TakeFocusOnClick`, `Tip`, `Visible`, `Font`, `ForeColor`, `BackColor`, `BackStyle`, `Layer` | (as mesmas) |
 >
 > **Como saber qual está na Tela:** o **título da janela de Propriedades** mostra a classe — `'Botao1' (Panel.CommandButton)` vs `'Botao1' (MSForms.CommandButton)`. Sem o título, o **prefixo dos enums** decide: `e3c…` = Panel nativo, `fm…` = MS Forms. *(Confirmado via painel de Propriedades do Studio.)*
 
-> **De onde vem o `Panel.CommandButton` nativo: o menu `Inserir → Controles`** (v7.0; confira se o menu existe na sua versão). É um botão **nativo** do E3, com o mesmo desenho do MSForms e sem depender dele. Regra do menu: **`Inserir → Controles`** = nativo E3 (`e3c…`); **`Inserir → MSForms`** = ActiveX (`fm…`).
+> **De onde vem o `Panel.CommandButton` nativo: o menu `Inserir → Controles`** (família **E3Controls**, v7.0). São controles **nativos** do E3, com o mesmo desenho do MSForms e sem depender dele. A lista completa, os modos Strict e Normal e o que muda numa aplicação convertida estão em **"Controles nativos (E3Controls)"**. Regra do menu: **`Inserir → Controles`** = nativo E3 (`e3c…`); **`Inserir → MSForms`** = ActiveX (`fm…`).
 
 > 🔘 **Os dois CommandButton + `DrawString` são todas escolhas legítimas para "botão" em Tela:**
 > - `MSForms.CommandButton` / `Panel.CommandButton` — botão com aparência de botão (3D, `Accelerator` Alt+X, `TakeFocusOnClick`).
 > - [`DrawString`](../elipse-screen-objects/SKILL.md) (nativo Elipse) — um Texto com evento `Click` + Background colorido; é a abordagem dos tutoriais do produto ("Selecione o **Texto** 'Entrar'…"). Mais customizável, sem visual Windows 3D.
 >
-> 💡 **Ao GERAR botões por script, prefira `DrawString`** — é o mais previsível de criar via código (sem ambiguidade de qual das duas classes CommandButton você está instanciando). **Respeite o termo do usuário:** pediu "botão"/"CommandButton" → CommandButton; pediu "Texto"/"DrawString" → DrawString; seguindo um tutorial → o que o tutorial pedir.
+> 💡 **Ao GERAR botões por script, prefira `DrawString`** — é o mais previsível de criar via código (na 7.0, qualquer nome de CommandButton cria o nativo, salvo com `-LEGACYACTIVEX`). **Respeite o termo do usuário:** pediu "botão"/"CommandButton" → CommandButton; pediu "Texto"/"DrawString" → DrawString; seguindo um tutorial → o que o tutorial pedir.
 
 **`MSForms.CommandButton` props:** `Accelerator`, `AutoSize`, `BackStyle` (enum `fm…`), `Caption`, `Font`, `Locked`, `Picture`, `PicturePosition` (enum `fm…`), `TakeFocusOnClick`, `WordWrap`, mais as comuns que o Elipse adiciona ao ActiveX (`Layer`, `Tip`, `MouseIcon`, `MousePointer`, `ForeColor`, `BackColor`, `Enabled`, `Visible`, `TabStop`). Event: only `MouseMove` (Click comes from formevents).
 
@@ -570,6 +683,8 @@ End Sub
 
 ### Cancel a drop on a TextBox
 
+Só no ActiveX (`-LEGACYACTIVEX`): o `TextBox` nativo não tem esse evento.
+
 ```vb
 Sub Text1_BeforeDropOrPaste(Index, Cancel, Action, Data, X, Y, Effect, Shift)
     ' Forbid drag-and-drop into this field:
@@ -581,8 +696,8 @@ End Sub
 
 ## Notes & gotchas
 
-- **🔴 DOIS `CommandButton` com o mesmo nome curto:** `Panel.CommandButton` (nativo Elipse, enums `e3c…`, menu `Inserir → Controles`) e `MSForms.CommandButton` (ActiveX, enums `fm…`, menu `Inserir → MSForms`). Não são a mesma classe. Identifique pelo título do painel de Propriedades ou pelo prefixo dos enums. Ao criar por script, prefira `DrawString` (sem ambiguidade). Ver a seção `CommandButton` acima.
-- **🖼️ MSForms desenha a imagem do botão de forma "estranha" (transparência pelo canto inferior esquerdo):** se a `Picture` for **GIF sem transparência, JPG ou BMP**, o MSForms usa a **cor do pixel do canto inferior esquerdo como transparente** — renderizando diferente de qualquer outro visualizador. **WMF/EMF, GIF com transparência, e ícones/cursores** desenham normal (transparência embutida no formato). É comportamento do MSForms.
+- **🔴 DOIS `CommandButton` com o mesmo nome curto:** `Panel.CommandButton` (nativo Elipse, enums `e3c…`, menu `Inserir → Controles`) e `MSForms.CommandButton` (ActiveX, enums `fm…`, menu `Inserir → MSForms`). Não são a mesma classe. Identifique pelo título do painel de Propriedades ou pelo prefixo dos enums. Por script, sem `-LEGACYACTIVEX`, os dois nomes criam o nativo. Ver a seção `CommandButton` acima.
+- **🖼️ MSForms desenha a imagem do botão de forma "estranha" (transparência pelo canto inferior esquerdo):** se a `Picture` for **GIF sem transparência, JPG ou BMP**, o MSForms usa a **cor do pixel do canto inferior esquerdo como transparente** — renderizando diferente de qualquer outro visualizador. **WMF/EMF, GIF com transparência, e ícones/cursores** desenham normal (transparência embutida no formato). É comportamento do MSForms, e os botões e o `Label` nativos fazem igual. O `Image`, nativo ou do MSForms, mostra a figura como ela é.
 - **`TextAlign` starts at 1**, not 0! (1 Left default / 2 Center / 3 Right)
 - **`SpecialEffect` has gaps** (jumps from `3 Etched` to `6 Bump` — values 4 and 5 don't exist).
 - **`Combo.Style` skips value 1** — only `0` (DropDownCombo) and `2` (DropDownList) are valid.

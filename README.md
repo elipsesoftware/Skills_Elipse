@@ -109,7 +109,7 @@ Envie cada pasta pela Skills API (`/v1/skills`) e referencie as skills na requis
 | `elipse-screen-objects` | Telas e objetos de tela (texto, retângulo, tanque, animações), eventos. |
 | `elipse-frame-viewer-setup` | Viewer, Quadros, Divisores e navegação entre telas. |
 | `elipse-elipsex-xcontrol` | ElipseX em bibliotecas `.lib` (XControl, XObject, XProperties). |
-| `elipse-msforms` | Controles Microsoft Forms (botão, caixa de texto, lista...). |
+| `elipse-msforms` | Controles de formulário (botão, caixa de texto, lista, árvore...): os nativos da 7.0 e os do Microsoft Forms. |
 | `elipse-e2controls` | Controles ActiveX da família E2. |
 | `elipse-e3chart` | Gráfico de tendência (E3Chart). |
 | `elipse-e3browser` | Grade de consulta a banco (E3Browser). |
