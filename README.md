@@ -1,18 +1,18 @@
-# Skills Elipse E3 / Power / Water para Claude
+# Skills Elipse E3 / Power / Water para IA
 
-Pacote de **skills** (instruções especializadas) que ensinam o Claude a trabalhar com o **Elipse E3**,
-o **Elipse Power** e o **Elipse Water**: criar aplicações por script, configurar objetos (tags, drivers,
-alarmes, histórico, telas, relatórios) e dirigir o E3 Studio.
+Pacote de **skills** (instruções especializadas) que ensinam ferramentas de IA, como o Claude, a
+trabalhar com o **Elipse E3**, o **Elipse Power** e o **Elipse Water**: criar aplicações por script, configurar
+objetos (tags, drivers, alarmes, histórico, telas, relatórios) e dirigir o E3 Studio.
 
 As skills são texto (Markdown) e não precisam de acesso à rede da Elipse. O conteúdo está em
 **português**, e os nomes de menus e janelas seguem a interface em português do produto.
 
 ## Ferramenta de IA
 
-**Estas skills foram criadas para o Claude Code, onde são mais utilizadas.** Como são arquivos de texto, podem ser
-aproveitadas em outras ferramentas de IA, mas o comportamento pode ser diferente: a forma de carregar as skills, a
-escolha de qual usar e o código gerado dependem da ferramenta e do modelo. Se usar outra IA, avalie os resultados
-antes de adotá-la.
+**As skills podem ser usadas em diferentes ferramentas de IA.** São arquivos de texto, no formato de skills do Claude
+Code, onde são mais utilizadas. Em outras ferramentas, forneça o `SKILL.md` do assunto como instrução ou contexto.
+
+O resultado pode variar conforme a ferramenta e o modelo. Seja qual for a IA, revise e teste o que ela gerar.
 
 ## Conteúdo do repositório
 
